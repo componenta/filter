@@ -147,3 +147,84 @@ it('retains intermediate aggregate owners until the shared replay source has fin
     expect($filter->toArray())->toBe([1, 2, 1, 2])
         ->and($state->released)->toBe(['inner', 'outer']);
 });
+
+it('never reopens a replay source whose initialization was interrupted', function (string $stage): void {
+    $state = (object) ['opens' => 0, 'rewinds' => 0];
+    $source = new class($state, $stage) implements IteratorAggregate {
+        public function __construct(private readonly object $state, private readonly string $stage) {}
+
+        public function getIterator(): Traversable
+        {
+            $this->state->opens++;
+            if ($this->stage === 'aggregate') {
+                Fiber::suspend('initializing');
+            }
+
+            return new class($this->state, $this->stage) extends ArrayIterator {
+                public function __construct(private readonly object $state, private readonly string $stage)
+                {
+                    parent::__construct([1, 2]);
+                }
+
+                public function rewind(): void
+                {
+                    $this->state->rewinds++;
+                    if ($this->stage === 'rewind') {
+                        Fiber::suspend('initializing');
+                    }
+                    parent::rewind();
+                }
+            };
+        }
+    };
+
+    $filter = (new MergingFilter(new IntFilter()))->withIterable($source);
+    $fiber = new Fiber(static fn(): array => $filter->toArray());
+    expect($fiber->start())->toBe('initializing');
+    expect(fn() => $filter->toArray())->toThrow(LogicException::class, 'initialization is already in progress');
+    unset($fiber);
+
+    $first = null;
+    for ($i = 0; $i < 2; $i++) {
+        $observed = null;
+        try {
+            $filter->toArray();
+        } catch (LogicException $error) {
+            $observed = $error;
+        }
+        expect($observed)->toBeInstanceOf(LogicException::class);
+        expect($observed->getMessage())->toBe('Replay source initialization was interrupted');
+        $first ??= $observed;
+        expect($observed)->toBe($first);
+    }
+
+    expect($state->opens)->toBe(1)
+        ->and($state->rewinds)->toBe($stage === 'rewind' ? 1 : 0);
+})->with(['aggregate', 'rewind']);
+
+it('retains owners when a cursor is abandoned and releases them on eventual exhaustion', function (): void {
+    $state = (object) ['released' => 0];
+    $filter = (new MergingFilter(new IntFilter()))->withIterable(
+        new class($state) implements IteratorAggregate {
+            public function __construct(private readonly object $state) {}
+
+            public function getIterator(): Traversable
+            {
+                return new ArrayIterator([1, 2, 3]);
+            }
+
+            public function __destruct()
+            {
+                $this->state->released++;
+            }
+        },
+    );
+    $cursor = $filter->getIterator();
+    expect($cursor->current())->toBe(1);
+    unset($cursor);
+    expect($state->released)->toBe(0)
+        ->and($filter->toArray())->toBe([1, 2, 3])
+        ->and($state->released)->toBe(1)
+        ->and($filter->toArray())->toBe([1, 2, 3])
+        ->and($state->released)->toBe(1);
+});
