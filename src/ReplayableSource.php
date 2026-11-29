@@ -47,7 +47,7 @@ final class ReplayableSource implements \IteratorAggregate
         $this->initializing = true;
 
         try {
-            $this->replayable = self::createReplayable($this->source);
+            $this->replayable = new ReplayableIterator($this->source);
             $this->source = null;
         } catch (\Throwable $failure) {
             $this->failure = $failure;
@@ -70,26 +70,5 @@ final class ReplayableSource implements \IteratorAggregate
 
             $this->initializing = false;
         }
-    }
-
-    private static function createReplayable(\Traversable $source): ReplayableIterator
-    {
-        $seen = new \SplObjectStorage();
-        // The underlying iterator also detects identity cycles but does not
-        // bound chains that return a fresh aggregate at every step.
-        while ($source instanceof \IteratorAggregate) {
-            if ($seen->offsetExists($source)) {
-                throw new \RuntimeException('IteratorAggregate cycle detected');
-            }
-
-            if (count($seen) >= 64) {
-                throw new \OverflowException('Maximum replay source aggregate depth of 64 exceeded');
-            }
-
-            $seen->offsetSet($source, null);
-            $source = $source->getIterator();
-        }
-
-        return new ReplayableIterator($source);
     }
 }

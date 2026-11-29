@@ -92,3 +92,58 @@ it('rejects reentrant cursor reads while the aggregate is being opened', functio
         ->and($source->reentrantRejected)->toBeTrue()
         ->and($filter->toArray())->toBe([1, 2]);
 });
+
+it('retains intermediate aggregate owners until the shared replay source has finished', function (): void {
+    $state = (object) ['released' => []];
+
+    $filter = (new MergingFilter(new IntFilter(), new IntFilter()))->withIterable(
+        new class($state) implements IteratorAggregate {
+            public function __construct(private readonly object $state) {}
+
+            public function getIterator(): Traversable
+            {
+                return new class($this->state) implements IteratorAggregate {
+                    public function __construct(private readonly object $state) {}
+
+                    public function getIterator(): Traversable
+                    {
+                        // The iterator must not capture the aggregate itself.
+                        $state = $this->state;
+                        return (static function () use ($state): Generator {
+                            if ($state->released !== []) {
+                                throw new LogicException('Aggregate released before traversal');
+                            }
+                            yield 1;
+                            if ($state->released !== []) {
+                                throw new LogicException('Aggregate released during traversal');
+                            }
+                            yield 2;
+                        })();
+                    }
+
+                    public function __destruct()
+                    {
+                        $this->state->released[] = 'inner';
+                    }
+                };
+            }
+
+            public function __destruct()
+            {
+                $this->state->released[] = 'outer';
+            }
+        },
+    );
+
+    $cursor = $filter->getIterator();
+    expect($state->released)->toBe([])
+        ->and($cursor->current())->toBe(1)
+        ->and($state->released)->toBe([]);
+    $cursor->next();
+    expect($cursor->current())->toBe(2)->and($state->released)->toBe([]);
+    $cursor->next();
+    expect($cursor->current())->toBe(1)
+        ->and($state->released)->toBe(['inner', 'outer']);
+    expect($filter->toArray())->toBe([1, 2, 1, 2])
+        ->and($state->released)->toBe(['inner', 'outer']);
+});

@@ -76,5 +76,5 @@ it('bounds nonterminating replay source aggregate chains', function (): void {
 
     $filter = (new MergingFilter(new IntFilter()))->withIterable($source);
 
-    expect(fn() => $filter->toArray())->toThrow(OverflowException::class, 'Maximum replay source aggregate depth');
+    expect(fn() => $filter->toArray())->toThrow(OverflowException::class, 'Maximum IteratorAggregate depth');
 });

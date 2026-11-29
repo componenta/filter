@@ -13,7 +13,7 @@ composer require componenta/filter
 - PHP 8.4+
 - PHP extensions `ctype` and `filter`
 - `componenta/arrayable`
-- `componenta/iterator` ^1.1.2 (reentrant replay and interrupted source-read safety)
+- `componenta/iterator` ^1.1.3 (reentrant replay and interrupted source-read safety)
 
 ## Contracts
 
@@ -84,7 +84,7 @@ $filter->toArray(); // [1, 'a', 'b', 1, 2]
 
 - `PercentageFilter` keeps the first floor(count × percentage / 100) elements, using the shortest round-trip decimal representation of the supplied percentage. Arrays and consistently countable sources need not be fully consumed; a generic iterable is buffered for intermediate percentages. A 0% filter does not consume the source; a 100% filter streams it. Intermediate percentages require a finite source.
 - `UniqueFilter` uses strict PHP equality, preserves first occurrences and retains separate traversal state. Scalars and object identity use indexes; complex values fall back to strict comparisons. Repeated NaN values remain distinct; signed floating-point zeros compare equal. Memory grows with the number of distinct values.
-- `MergingFilter::withIterable()` defers opening iterator aggregates and rewinding iterators until the first traversal. Each inner filter receives an independent cursor over a shared replay cache. The cache retains visited elements, and aggregate wrapper chains are limited to 64 levels; exhaustion raises `OverflowException`. A merge over an infinite source cannot finish its first exhaustive traversal.
+- `MergingFilter::withIterable()` defers opening iterator aggregates and rewinding iterators until the first traversal. Each inner filter receives an independent cursor over a shared replay cache. The cache retains visited elements, and aggregate wrapper chains are limited to 64 levels; exhaustion raises `OverflowException`. The shared Iterator library owns aggregate resolution and retains intermediate resource owners until traversal ends. A merge over an infinite source cannot finish its first exhaustive traversal.
 
 By default `toArray()` returns a list. With `preserveKeys: true`, later duplicate PHP array keys overwrite earlier values, numeric string keys follow PHP's array-key rules, and null iterator keys become empty strings without a deprecation. Raw iterators preserve their keys. Materialization with keys copies top-level value slots; arbitrary nested values and object identities are not deep-copied.
 
@@ -148,4 +148,4 @@ composer test
 composer benchmark
 ```
 
-CI validates Composer metadata, lints PHP sources, tests and benchmarks, and runs Pest on PHP 8.4 and 8.5 in normal, seeded random and reverse order. PHPBench subjects are smoke-tested on PHP 8.4. The Benchmarks workflow runs full samples on both versions when benchmark definitions, audited implementations, or dependency constraints change, or on manual dispatch. It uses the same benchmark definitions and locked dependencies for the candidate and a configurable baseline (the default branch by default). Compare like-for-like environments, dependency versions, input sizes, warm and cold paths; smoke runs are not performance evidence. The mutation-audit workflow checks test sensitivity and can be run manually; it also runs when its workflow definition, dependencies, or selected high-risk regression tests change. The Iterator Integration workflow runs Pest against the pinned source revision of the minimum supported componenta/iterator release (1.1.2), or a manually selected compatible revision, without changing the published dependency constraints.
+CI validates Composer metadata, lints PHP sources, tests and benchmarks, and runs Pest on PHP 8.4 and 8.5 in normal, seeded random and reverse order. PHPBench subjects are smoke-tested on PHP 8.4. The Benchmarks workflow runs full samples on both versions when benchmark definitions, audited implementations, or dependency constraints change, or on manual dispatch. It uses the same benchmark definitions and locked dependencies for the candidate and a configurable baseline (the default branch by default). Compare like-for-like environments, dependency versions, input sizes, warm and cold paths; smoke runs are not performance evidence. The mutation-audit workflow checks test sensitivity and can be run manually; it also runs when its workflow definition, dependencies, or selected high-risk regression tests change. The Iterator Integration workflow runs Pest against the pinned source revision intended for the minimum supported componenta/iterator release (1.1.3), or a manually selected compatible revision, without changing the published dependency constraints.
