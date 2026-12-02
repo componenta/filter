@@ -56,6 +56,13 @@ final class MultipleOfFilter extends AbstractFilter
             return true;
         }
 
+        // Equal magnitudes have an exact quotient of 1 or -1.
+        if ($normalized[2] === $this->normalizedDivisor[2]
+            && rtrim($normalized[1], '0') === rtrim($this->normalizedDivisor[1], '0')
+        ) {
+            return true;
+        }
+
         $this->preparedDivisor ??= NumericValueComparator::prepareDivisor($this->normalizedDivisor);
         $exact = NumericValueComparator::isMultipleOfPrepared($normalized, $this->preparedDivisor);
 

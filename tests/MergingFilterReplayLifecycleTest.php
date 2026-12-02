@@ -36,10 +36,14 @@ it('does not open a replay source when a custom filter obtains but has not consu
 });
 
 it('preserves the first initialization failure even if releasing the source throws', function (): void {
-    $filter = (new MergingFilter(new IntFilter()))->withIterable(new class implements IteratorAggregate {
+    // Creating the failure here keeps its argument trace from owning the fixture.
+    $failure = new RuntimeException('Opening failed');
+    $filter = (new MergingFilter(new IntFilter()))->withIterable(new class($failure) implements IteratorAggregate {
+        public function __construct(private readonly RuntimeException $failure) {}
+
         public function getIterator(): Traversable
         {
-            throw new RuntimeException('Opening failed');
+            throw $this->failure;
         }
 
         public function __destruct()
