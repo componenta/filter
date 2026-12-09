@@ -1,0 +1,62 @@
+name: Filter Number Compatibility
+on:
+  push:
+    branches: [refactor/unify-filter-number]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  differential:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+      - run: bash .github/scripts/use-number-candidate.sh
+      - run: composer install --no-interaction --prefer-dist
+      - name: Prepare original Filter with the same dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=76464b2c464f36c4128ccf41968cd697362d6f5e
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git worktree add --detach "$RUNNER_TEMP/filter-before" "$baseline"
+          cp composer.json composer.lock "$RUNNER_TEMP/filter-before/"
+          (cd "$RUNNER_TEMP/filter-before" && composer install --no-interaction --prefer-dist)
+          echo "Baseline: $baseline"
+          echo "Candidate: $GITHUB_SHA"
+      - name: Compare native and exact decimal predicates against baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/filter-before/vendor/autoload.php"
+          candidate="$GITHUB_WORKSPACE/vendor/autoload.php"
+          script=.github/scripts/compare-multiple-of.php
+          for mode in default low-precision restricted; do
+            args=(-d serialize_precision=-1)
+            if [[ "$mode" != default ]]; then args=(-d serialize_precision=3); fi
+            if [[ "$mode" == restricted ]]; then args+=(-d disable_functions=ini_get,ini_set); fi
+            php "${args[@]}" "$script" "$baseline" > "$RUNNER_TEMP/before-$mode.txt"
+            php "${args[@]}" "$script" "$candidate" > "$RUNNER_TEMP/after-$mode.txt"
+            echo "$mode: $(wc -l < "$RUNNER_TEMP/before-$mode.txt") baseline observations"
+            diff -u "$RUNNER_TEMP/before-$mode.txt" "$RUNNER_TEMP/after-$mode.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: differential-php-${{ matrix.php }}
+          path: |
+            ${{ runner.temp }}/before-*.txt
+            ${{ runner.temp }}/after-*.txt
+          if-no-files-found: warn

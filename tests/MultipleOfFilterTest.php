@@ -56,7 +56,7 @@ it('uses float tolerance only for an actual float value', function (): void {
         ->and((new MultipleOfFilter(1.0))->accept('1.0000000000000001'))->toBeFalse();
 });
 
-it('accepts large float multiples without an absolute quotient cap', function (): void {
+it('accepts a large float reconstructed by native multiplication within the quotient bound', function (): void {
     $divisor = 1.7833960000000006e238;
     $value = $divisor * 504_415_491;
 
