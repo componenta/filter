@@ -253,3 +253,53 @@ it('rejects a date range whose minimum is after its maximum', function (): void 
 it('rejects reversed timestamp bounds', function (): void {
     DateRangeFilter::fromTimestamps(2, 1);
 })->throws(InvalidArgumentException::class);
+
+
+it('rejects malformed or normalized absolute date spellings in both configuration and candidates', function (string $invalid): void {
+    $timezone = new DateTimeZone('UTC');
+    $filter = new DateRangeFilter('2026-01-01', '2026-12-31', timezone: $timezone);
+    expect($filter->accept('2026-06-01T12:34:56Z'))->toBeTrue()
+        ->and($filter->accept($invalid))->toBeFalse()
+        ->and(fn() => new DateRangeFilter($invalid, '2026-12-31', timezone: $timezone))->toThrow(InvalidArgumentException::class)
+        ->and(fn() => new DateRangeFilter('2026-01-01', $invalid, timezone: $timezone))->toThrow(InvalidArgumentException::class);
+})->with([
+    'unpadded month' => ['2026-6-01'],
+    'unpadded day' => ['2026-06-1'],
+    'slash separator' => ['2026/06/01'],
+    'non-ASCII year' => ['２０２６-06-01'],
+    'unpadded hour' => ['2026-06-01T2:34:56'],
+    'unpadded minute' => ['2026-06-01T12:4:56'],
+    'unpadded second' => ['2026-06-01T12:34:6'],
+    'missing seconds' => ['2026-06-01T12:34'],
+    'leap second' => ['2026-06-01T12:34:60Z'],
+    'normalized hour' => ['2026-06-01T24:00:00Z'],
+    'unpadded offset hour' => ['2026-06-01T12:34:56+1:30'],
+    'unpadded offset minute' => ['2026-06-01T12:34:56+01:3'],
+    'compact offset' => ['2026-06-01T12:34:56+0130'],
+    'invalid offset minute' => ['2026-06-01T12:34:56+01:60'],
+    'offset seconds' => ['2026-06-01T12:34:56+01:30:01'],
+    'lowercase UTC suffix' => ['2026-06-01T12:34:56z'],
+    'too many fractional digits' => ['2026-06-01T12:34:56.1234567Z'],
+]);
+
+it('compares the complete microsecond instant across valid positive and negative offset limits', function (): void {
+    $filter = new DateRangeFilter('2026-06-01T12:00:00.123456Z', '2026-06-01T12:00:00.123456Z');
+    expect($filter->accept('2026-06-02T11:59:00.123456+23:59'))->toBeTrue()
+        ->and($filter->accept('2026-05-31T12:01:00.123456-23:59'))->toBeTrue()
+        ->and($filter->accept('2026-06-02T11:59:00.123455+23:59'))->toBeFalse()
+        ->and($filter->accept('2026-05-31T12:01:00.123457-23:59'))->toBeFalse();
+});
+
+it('rejects exactly the repeated local wall-time interval during the autumn transition', function (): void {
+    $filter = new DateRangeFilter(
+        '2026-10-25T00:00:00Z',
+        '2026-10-25T04:00:00Z',
+        timezone: new DateTimeZone('Europe/Copenhagen'),
+    );
+
+    expect($filter->accept('2026-10-25T02:00:00.000000'))->toBeFalse()
+        ->and($filter->accept('2026-10-25T02:59:59.999999'))->toBeFalse()
+        ->and($filter->accept('2026-10-25T03:00:00.000000'))->toBeTrue()
+        ->and($filter->accept('2026-10-25T02:00:00.000000+02:00'))->toBeTrue()
+        ->and($filter->accept('2026-10-25T02:59:59.999999+01:00'))->toBeTrue();
+});

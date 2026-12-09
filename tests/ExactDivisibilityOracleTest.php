@@ -13,7 +13,9 @@ it('matches the independent BigInt oracle across exact divisibility boundaries a
         flags: JSON_THROW_ON_ERROR,
     );
 
+    expect($groups)->not->toBeEmpty();
     foreach ($groups as $group) {
+        expect($group['values'])->not->toBeEmpty();
         $filter = new MultipleOfFilter($group['divisor']);
         $accepted = [];
         $values = [];

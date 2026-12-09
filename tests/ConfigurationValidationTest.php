@@ -14,6 +14,9 @@ use Componenta\Filter\RangeFilter;
 
 dataset('invalid numeric filter configuration', [
     'between reversed bounds' => [static fn() => new BetweenFilter(2, 1)],
+    'open between reversed bounds' => [static fn() => new BetweenFilter(2, 1, false)],
+    'open between invalid minimum' => [static fn() => new BetweenFilter('bad', 1, false)],
+    'open between invalid maximum' => [static fn() => new BetweenFilter(0, NAN, false)],
     'between NaN minimum' => [static fn() => new BetweenFilter(NAN, 1)],
     'between infinite maximum' => [static fn() => new BetweenFilter(0, INF)],
     'range reversed bounds' => [static fn() => new RangeFilter(2, 1)],

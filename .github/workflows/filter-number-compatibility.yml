@@ -25,6 +25,13 @@ jobs:
           coverage: none
       - run: bash .github/scripts/use-number-candidate.sh
       - run: composer install --no-interaction --prefer-dist
+      - name: Independently verify exact numeric fixture expectations
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/componenta-number-candidate/tools/verify_static_numeric_oracles.py" --decimal-only tests/Fixtures/exact-numeric-vectors.json
+          node tests/Fixtures/generate-divisibility-vectors.mjs
+          git diff --exit-code -- tests/Fixtures/divisibility-vectors.json
       - name: Prepare original Filter with the same dependencies
         shell: bash
         run: |
