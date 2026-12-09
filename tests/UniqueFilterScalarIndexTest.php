@@ -57,3 +57,32 @@ it('keeps negative unit distinct from either signed zero, while preserving the f
             ->and(bin2hex(pack('E', $actual['zero'])))->toBe(bin2hex(pack('E', $zero)));
     }
 });
+
+
+it('preserves strict float and binary string identity even with overlapping byte spellings', function (): void {
+    // All eight-byte words below encode finite, nonzero binary64 values
+    // on either byte order. Binary strings are still distinct from floats,
+    // including the strings obtained by removing, adding or moving bytes.
+    $values = [];
+    foreach (['s:ABCDEF', 'ABCDEFs:', 'f:UVWXYZ', 'UVWXYZf:'] as $bytes) {
+        $number = unpack('d', $bytes)[1];
+        $values[] = $number;
+        $values[] = $bytes;
+        $values[] = substr($bytes, 2);
+        $values[] = substr($bytes, 2) . 'f:';
+        $values[] = 'f:' . substr($bytes, 0, -2);
+    }
+
+    // Independent strict identity oracle. No string conversion or use of
+    // the filter's scalar key implementation to determine expected values.
+    $expected = [];
+    $source = [...$values, ...array_reverse($values)];
+    foreach ($source as $value) {
+        if (!in_array($value, $expected, true)) {
+            $expected[] = $value;
+        }
+    }
+
+    expect((new UniqueFilter($source))->toArray())->toBe($expected)
+        ->and((new UniqueFilter(array_reverse($source)))->toArray())->toBe($expected);
+});
