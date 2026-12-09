@@ -41,6 +41,11 @@ final class MultipleOfFilter extends AbstractFilter
 
     public function accept(mixed $value, string|int|null $key = null): bool
     {
+        // Native integer remainder is exact and avoids dispatch on the hot path.
+        if (is_int($value) && is_int($this->divisor)) {
+            return $value % $this->divisor === 0;
+        }
+
         if ($this->comparison->matches($value)) {
             return true;
         }
