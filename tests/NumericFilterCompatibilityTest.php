@@ -205,3 +205,47 @@ it('rejects malformed comparison data in a serialized legacy threshold', functio
     'invalid scale type' => [[1, '1234', [1, '1'], [-1, 3]]],
     'invalid scale digits' => [[1, '1234', [1, '1'], [-1, 'x']]],
 ]);
+
+
+it('round trips exact native and decimal-string filter configuration without narrowing', function (
+    string $class,
+    array $configuration,
+    array $values,
+    array $expected,
+    array $getters,
+): void {
+    $filter = new $class(...$configuration, iterable: $values);
+    $previous = ini_get('serialize_precision');
+    try {
+        ini_set('serialize_precision', '3');
+        $restored = unserialize(serialize($filter), ['allowed_classes' => [$class]]);
+        expect($restored->toArray(true))->toBe($expected);
+        foreach ($getters as $getter => $value) {
+            expect($restored->$getter())->toBe($value);
+        }
+    } finally {
+        ini_set('serialize_precision', (string) $previous);
+    }
+})->with([
+    'integer threshold' => [GreaterThanFilter::class, [2], ['lo' => 1, 'eq' => 2, 'hi' => 3],
+        ['hi' => 3], ['getThreshold' => 2]],
+    'exact decimal threshold' => [GreaterThanFilter::class, ['1.0000000000000000001'],
+        ['lo' => '1', 'eq' => '1.0000000000000000001', 'hi' => '1.0000000000000000002'],
+        ['hi' => '1.0000000000000000002'], ['getThreshold' => '1.0000000000000000001']],
+    'mixed range' => [RangeFilter::class, [2, '3.0000000000000000001'],
+        ['lo' => 1, 'eq' => 2, 'hi' => '3.0000000000000000001', 'outside' => '3.0000000000000000002'],
+        ['eq' => 2, 'hi' => '3.0000000000000000001'], ['getMin' => 2, 'getMax' => '3.0000000000000000001']],
+    'integer divisor' => [MultipleOfFilter::class, [3], ['multiple' => 6, 'fraction' => 7, 'zero' => 0],
+        ['multiple' => 6, 'zero' => 0], ['getDivisor' => 3]],
+    'exact decimal divisor' => [MultipleOfFilter::class, ['0.0000000000000000003'],
+        ['multiple' => '0.0000000000000000006', 'fraction' => '0.0000000000000000007'],
+        ['multiple' => '0.0000000000000000006'], ['getDivisor' => '0.0000000000000000003']],
+]);
+
+it('restores a legacy native threshold without a cached comparison', function (): void {
+    $restored = restoreLegacyThreshold(1.25, null);
+    expect($restored->getThreshold())->toBe(1.25)
+        ->and($restored->accept(1.24))->toBeFalse()
+        ->and($restored->accept(1.25))->toBeFalse()
+        ->and($restored->accept(1.26))->toBeTrue();
+});

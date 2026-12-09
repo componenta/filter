@@ -47,3 +47,13 @@ it('preserves the first occurrence and its key over a large scalar iterable', fu
         ->and(array_keys($result))->toBe(array_map(static fn(int $i): string => 'first-' . $i, range(0, 19999)))
         ->and(array_values($result))->toBe(range(0, 19999));
 });
+
+
+it('keeps negative unit distinct from either signed zero, while preserving the first zero representation', function (): void {
+    foreach ([-0.0, 0.0] as $zero) {
+        $filter = new UniqueFilter(['unit' => -1.0, 'zero' => $zero, 'repeat' => -$zero, 'unit-again' => -1.0]);
+        $actual = $filter->toArray(true);
+        expect($actual)->toBe(['unit' => -1.0, 'zero' => $zero])
+            ->and(bin2hex(pack('E', $actual['zero'])))->toBe(bin2hex(pack('E', $zero)));
+    }
+});

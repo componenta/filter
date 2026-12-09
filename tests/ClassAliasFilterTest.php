@@ -63,3 +63,14 @@ it('does not autoload unknown exact-class candidates', function (): void {
         spl_autoload_unregister($loader);
     }
 });
+
+
+it('rejects a loaded but different concrete class, including interface and enum names', function (): void {
+    $object = new ClassAliasFilterFixture();
+    $reflection = new ReflectionClass(ClassAliasFilterFixture::class);
+    foreach ([stdClass::class, ArrayAccess::class, RoundingMode::class] as $different) {
+        expect((new ConcreteClassFilter($different))->accept($object))->toBeFalse()
+            ->and((new AnyClassFilter([$different]))->accept($object))->toBeFalse()
+            ->and((new ReflectionConcreteClassFilter([$different]))->accept($reflection))->toBeFalse();
+    }
+});

@@ -76,3 +76,19 @@ it('owns arbitrary list slots without copying object identities', function (): v
         ->and($in->accept($object))->toBeTrue()
         ->and($exclude->accept($object))->toBeFalse();
 });
+
+
+it('keeps scalar and non-stringable values distinct in both array-set predicates', function (): void {
+    $object = new stdClass();
+    $configured = ['', $object, [1]];
+    $intersection = new ArrayIntersectFilter($configured);
+    $difference = new ArrayDiffFilter($configured);
+    foreach ([null, false, '', $object, [1]] as $match) {
+        expect($intersection->accept([$match]))->toBeTrue()
+            ->and($difference->accept([$match]))->toBeFalse();
+    }
+    foreach ([true, new stdClass(), ['1'], []] as $miss) {
+        expect($intersection->accept([$miss]))->toBeFalse()
+            ->and($difference->accept([$miss]))->toBeTrue();
+    }
+});
