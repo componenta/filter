@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\PreparesNumericRange;
+
 /**
  * Accepts elements with numeric value between min and max.
  */
 final class BetweenFilter extends AbstractFilter
 {
-    private readonly array $normalizedMin;
-    private readonly array $normalizedMax;
+    use PreparesNumericRange;
 
     public function __construct(
         private readonly int|float|string $min,
@@ -18,17 +19,7 @@ final class BetweenFilter extends AbstractFilter
         private readonly bool $inclusive = true,
         iterable $iterable = []
     ) {
-        $normalizedMin = NumericValueComparator::normalize($min);
-        $normalizedMax = NumericValueComparator::normalize($max);
-
-        if ($normalizedMin === null || $normalizedMax === null
-            || NumericValueComparator::compareNormalized($normalizedMin, $normalizedMax) > 0
-        ) {
-            throw new \InvalidArgumentException('Bounds must be valid numeric values and min must not exceed max');
-        }
-
-        $this->normalizedMin = $normalizedMin;
-        $this->normalizedMax = $normalizedMax;
+        $this->range = self::prepareRange($min, $max, $inclusive);
         parent::__construct($iterable);
     }
 
@@ -70,19 +61,22 @@ final class BetweenFilter extends AbstractFilter
                 : $value > $this->min && $value < $this->max;
         }
 
-        $normalized = NumericValueComparator::normalize($value);
+        return $this->range?->contains($value) ?? false;
+    }
 
-        if ($normalized === null) {
-            return false;
+    public function __serialize(): array
+    {
+        return $this->serializeRange() + ['inclusive' => $this->inclusive];
+    }
+
+    public function __unserialize(array $state): void
+    {
+        $inclusive = $state['inclusive'] ?? $state["\0" . self::class . "\0inclusive"] ?? null;
+        if (!is_bool($inclusive)) {
+            throw new \UnexpectedValueException('Invalid serialized numeric filter inclusivity.');
         }
 
-        $minComparison = NumericValueComparator::compareNormalized($normalized, $this->normalizedMin);
-        $maxComparison = NumericValueComparator::compareNormalized($normalized, $this->normalizedMax);
-
-        if ($this->inclusive) {
-            return $minComparison >= 0 && $maxComparison <= 0;
-        }
-
-        return $minComparison > 0 && $maxComparison < 0;
+        $this->inclusive = $inclusive;
+        $this->restoreRange($state, $inclusive);
     }
 }

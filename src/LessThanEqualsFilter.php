@@ -4,24 +4,20 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\PreparesDecimalThreshold;
+
 /**
  * Accepts elements with numeric value less than or equal to the threshold.
  */
 final class LessThanEqualsFilter extends AbstractFilter
 {
-    private readonly array $normalizedThreshold;
+    use PreparesDecimalThreshold;
 
     public function __construct(
         private readonly int|float|string $threshold,
         iterable $iterable = []
     ) {
-        $normalized = NumericValueComparator::normalize($threshold);
-
-        if ($normalized === null) {
-            throw new \InvalidArgumentException('Threshold must be a valid numeric value');
-        }
-
-        $this->normalizedThreshold = $normalized;
+        $this->comparison = self::prepareThreshold($threshold);
         parent::__construct($iterable);
     }
 
@@ -41,9 +37,8 @@ final class LessThanEqualsFilter extends AbstractFilter
             return $value <= $this->threshold;
         }
 
-        $normalized = NumericValueComparator::normalize($value);
+        $order = $this->comparison->compare($value);
 
-        return $normalized !== null
-            && NumericValueComparator::compareNormalized($normalized, $this->normalizedThreshold) <= 0;
+        return $order !== null && $order <= 0;
     }
 }

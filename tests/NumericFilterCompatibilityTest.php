@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+use Componenta\Filter\BetweenFilter;
+use Componenta\Filter\GreaterThanEqualsFilter;
+use Componenta\Filter\GreaterThanFilter;
+use Componenta\Filter\LessThanEqualsFilter;
+use Componenta\Filter\LessThanFilter;
+use Componenta\Filter\RangeFilter;
+
+it('accepts equal open endpoints as an empty filter and can make it inclusive', function (): void {
+    $values = ['below' => '0.9999999999999999999', 'point' => '1.000', 'above' => '1.0000000000000000001'];
+    $filter = new BetweenFilter('1.0', '10e-1', false, $values);
+
+    expect($filter->toArray(true))->toBe([])
+        ->and($filter->withInclusive(true)->toArray(true))->toBe(['point' => '1.000'])
+        ->and($filter->toArray(true))->toBe([]);
+});
+
+it('restores numeric filters serialized by Filter 3.0.0', function (
+    string $example,
+    string $class,
+    array $expected,
+): void {
+    $fixtures = json_decode(
+        file_get_contents(__DIR__ . '/Fixtures/numeric-filter-3.0.0-serialized.json'),
+        true,
+        flags: JSON_THROW_ON_ERROR,
+    );
+    $payload = str_replace('#', "\0", $fixtures[$example]);
+    $filter = unserialize($payload, ['allowed_classes' => [$class]]);
+
+    expect($filter)->toBeInstanceOf($class)
+        ->and($filter->toArray(true))->toBe($expected);
+})->with([
+    'one threshold' => ['threshold', GreaterThanFilter::class, ['hi' => '9.5001']],
+    'closed range' => ['range', RangeFilter::class, ['lo' => '9.4', 'eq' => '9.5']],
+    'empty open range' => ['open', BetweenFilter::class, []],
+]);
+
+it('round trips a filter with a precise float bound and an iterable', function (
+    string $class,
+    array $configuration,
+    array $expected,
+): void {
+    $filter = new $class(...$configuration, iterable: ['lo' => '1.233', 'eq' => '1.234', 'hi' => '1.235']);
+    $previous = ini_set('serialize_precision', '3');
+
+    try {
+        $restored = unserialize(serialize($filter), ['allowed_classes' => [$class]]);
+
+        expect(array_keys($restored->toArray(true)))->toBe($expected);
+    } finally {
+        if ($previous !== false) {
+            ini_set('serialize_precision', $previous);
+        }
+    }
+})->with([
+    'greater than' => [GreaterThanFilter::class, [1.234], ['hi']],
+    'greater than or equal' => [GreaterThanEqualsFilter::class, [1.234], ['eq', 'hi']],
+    'less than' => [LessThanFilter::class, [1.234], ['lo']],
+    'less than or equal' => [LessThanEqualsFilter::class, [1.234], ['lo', 'eq']],
+    'range' => [RangeFilter::class, [1.234, 1.235], ['eq', 'hi']],
+    'between' => [BetweenFilter::class, [1.233, 1.235, false], ['eq']],
+]);
+
+it('preserves the comparison and public bound of a previous record serialized at low precision', function (
+    string $example,
+    string $class,
+    string $boundGetter,
+    array $expected,
+): void {
+    $fixtures = json_decode(
+        file_get_contents(__DIR__ . '/Fixtures/numeric-filter-3.0.0-serialized.json'),
+        true,
+        flags: JSON_THROW_ON_ERROR,
+    );
+    $allowed = ['allowed_classes' => [$class]];
+    $legacy = unserialize(str_replace('#', "\0", $fixtures[$example]), $allowed);
+    $reserialized = unserialize(serialize($legacy), $allowed);
+
+    expect($legacy->$boundGetter())->toBe(1.23)
+        ->and($legacy->toArray(true))->toBe($expected)
+        ->and($reserialized->$boundGetter())->toBe(1.23)
+        ->and($reserialized->toArray(true))->toBe($expected);
+})->with([
+    'one threshold' => ['threshold-float', GreaterThanFilter::class, 'getThreshold', ['hi' => '1.235', 'end' => '1.236']],
+    'closed range' => ['range-float', RangeFilter::class, 'getMin', ['eq' => '1.234', 'hi' => '1.235']],
+    'open range' => ['open-float', BetweenFilter::class, 'getMin', ['eq' => '1.234', 'hi' => '1.235']],
+]);

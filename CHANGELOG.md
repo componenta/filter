@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.0.1] - 2026-12-09
+
+### Changed
+
+- Numeric predicates and percentage filters use Number for decimal ordering, prepared bounds, parity and percentage counts. Existing interval, iteration and serialized configuration behavior is preserved.
+
 ## [2.1.0] - 2026-11-26
 
 ### Added

@@ -4,30 +4,21 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\PreparesNumericRange;
+
 /**
  * Accepts elements with numeric value within an inclusive range [min, max].
  */
 final class RangeFilter extends AbstractFilter
 {
-    private readonly array $normalizedMin;
-    private readonly array $normalizedMax;
+    use PreparesNumericRange;
 
     public function __construct(
         private readonly int|float|string $min,
         private readonly int|float|string $max,
         iterable $iterable = []
     ) {
-        $normalizedMin = NumericValueComparator::normalize($min);
-        $normalizedMax = NumericValueComparator::normalize($max);
-
-        if ($normalizedMin === null || $normalizedMax === null
-            || NumericValueComparator::compareNormalized($normalizedMin, $normalizedMax) > 0
-        ) {
-            throw new \InvalidArgumentException('Bounds must be valid numeric values and min must not exceed max');
-        }
-
-        $this->normalizedMin = $normalizedMin;
-        $this->normalizedMax = $normalizedMax;
+        $this->range = self::prepareRange($min, $max);
         parent::__construct($iterable);
     }
 
@@ -57,15 +48,16 @@ final class RangeFilter extends AbstractFilter
             return $value >= $this->min && $value <= $this->max;
         }
 
-        $normalized = NumericValueComparator::normalize($value);
+        return $this->range?->contains($value) ?? false;
+    }
 
-        if ($normalized === null) {
-            return false;
-        }
+    public function __serialize(): array
+    {
+        return $this->serializeRange();
+    }
 
-        $minComparison = NumericValueComparator::compareNormalized($normalized, $this->normalizedMin);
-        $maxComparison = NumericValueComparator::compareNormalized($normalized, $this->normalizedMax);
-
-        return $minComparison >= 0 && $maxComparison <= 0;
+    public function __unserialize(array $state): void
+    {
+        $this->restoreRange($state);
     }
 }
