@@ -148,3 +148,20 @@ dataset('invalid percentages', [
 it('rejects invalid percentage configuration', function (float $percentage): void {
     new PercentageFilter($percentage);
 })->with('invalid percentages')->throws(InvalidArgumentException::class);
+
+it('accepts empty countable sources without opening an iterator when no elements are allowed', function (): void {
+    $source = new class implements IteratorAggregate, Countable {
+        public function count(): int
+        {
+            return 0;
+        }
+
+        public function getIterator(): Traversable
+        {
+            throw new LogicException('Empty source should not be opened');
+        }
+    };
+
+    expect((new PercentageFilter(50, $source))->toArray())->toBe([])
+        ->and((new PercentageFilter(50, []))->toArray())->toBe([]);
+});
