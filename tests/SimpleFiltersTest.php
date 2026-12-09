@@ -75,34 +75,33 @@ final class SimpleFilterAttributedFixture
     public string $status = 'active';
 }
 
-it('enforces primitive type contracts', function (): void {
+it('enforces primitive type contracts', function (string $class, mixed $accepted, mixed $rejected): void {
+    $filter = new $class();
+    expect($filter->accept($accepted))->toBeTrue()
+        ->and($filter->accept($rejected))->toBeFalse();
+})->with([
+    'array' => [ArrayFilter::class, [], new ArrayObject()],
+    'bool' => [BoolFilter::class, false, 0],
+    'callable' => [CallableFilter::class, 'strlen', 'definitely_missing_callable'],
+    'float' => [FloatFilter::class, 1.0, 1],
+    'int' => [IntFilter::class, 1, '1'],
+    'numeric' => [NumericFilter::class, '1.25', 'one'],
+    'object' => [ObjectFilter::class, new stdClass(), []],
+    'scalar' => [ScalarFilter::class, 'value', null],
+    'null' => [NullFilter::class, null, false],
+    'non-null' => [NonNullFilter::class, false, null],
+]);
+
+it('accepts Stringable values without accepting non-string scalars', function (): void {
     $stringable = new class implements Stringable {
         public function __toString(): string
         {
             return 'value';
         }
     };
-
-    expect((new ArrayFilter())->accept([]))->toBeTrue()
-        ->and((new ArrayFilter())->accept(new ArrayObject()))->toBeFalse()
-        ->and((new BoolFilter())->accept(false))->toBeTrue()
-        ->and((new BoolFilter())->accept(0))->toBeFalse()
-        ->and((new CallableFilter())->accept('strlen'))->toBeTrue()
-        ->and((new CallableFilter())->accept('definitely_missing_callable'))->toBeFalse()
-        ->and((new FloatFilter())->accept(1.0))->toBeTrue()
-        ->and((new FloatFilter())->accept(1))->toBeFalse()
-        ->and((new IntFilter())->accept(1))->toBeTrue()
-        ->and((new IntFilter())->accept('1'))->toBeFalse()
-        ->and((new NumericFilter())->accept('1.25'))->toBeTrue()
-        ->and((new NumericFilter())->accept('one'))->toBeFalse()
-        ->and((new ObjectFilter())->accept(new stdClass()))->toBeTrue()
-        ->and((new ObjectFilter())->accept([]))->toBeFalse()
-        ->and((new ScalarFilter())->accept('value'))->toBeTrue()
-        ->and((new ScalarFilter())->accept(null))->toBeFalse()
-        ->and((new StringFilter())->accept($stringable))->toBeTrue()
-        ->and((new StringFilter())->accept(1))->toBeFalse()
-        ->and((new NullFilter())->accept(null))->toBeTrue()
-        ->and((new NonNullFilter())->accept(null))->toBeFalse();
+    $filter = new StringFilter();
+    expect($filter->accept($stringable))->toBeTrue()
+        ->and($filter->accept(1))->toBeFalse();
 });
 
 it('follows PHP empty semantics explicitly', function (): void {

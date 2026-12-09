@@ -59,3 +59,65 @@ it('continues to support Stringable values where string-like values are accepted
 
     expect((new ContainsFilter('value'))->accept($value))->toBeTrue();
 });
+
+it('rejects scalars even when their string representation satisfies the configured predicate', function (mixed $value, string $text): void {
+    $filters = [
+        new ContainsFilter($text),
+        new StartsWithFilter($text),
+        new EndsWithFilter($text),
+        new StringEqualsFilter($text),
+        new StringEqualsAnyFilter([$text]),
+        new RegexFilter('/^' . preg_quote($text, '/') . '$/D'),
+        new MinLengthFilter(strlen($text)),
+        new MaxLengthFilter(strlen($text)),
+        new LengthRangeFilter(strlen($text), strlen($text)),
+    ];
+
+    foreach ($filters as $filter) {
+        expect($filter->accept($text))->toBeTrue($filter::class)
+            ->and($filter->accept($value))->toBeFalse($filter::class);
+    }
+})->with([
+    'integer' => [123, '123'],
+    'float' => [1.25, '1.25'],
+    'true' => [true, '1'],
+    'false' => [false, ''],
+    'null' => [null, ''],
+]);
+
+it('rejects a float even when its decimal spelling has an allowed extension', function (): void {
+    $filter = new FileExtensionFilter(['25']);
+    expect($filter->accept('1.25'))->toBeTrue()
+        ->and($filter->accept(1.25))->toBeFalse();
+});
+
+it('rejects scalar filesystem paths even when the corresponding relative string path exists', function (): void {
+    $root = sys_get_temp_dir() . '/componenta-filter-' . bin2hex(random_bytes(12));
+    $cwd = getcwd();
+    if ($cwd === false || !mkdir($root)) {
+        throw new RuntimeException('Cannot initialize filesystem fixture');
+    }
+
+    try {
+        expect(mkdir($root . '/123'))->toBeTrue()
+            ->and(file_put_contents($root . '/1', 'fixture'))->toBe(7)
+            ->and(chdir($root))->toBeTrue();
+
+        $directory = new DirectoryFilter();
+        $file = new FileExistsFilter();
+        expect($directory->accept('123'))->toBeTrue()
+            ->and($directory->accept(123))->toBeFalse()
+            ->and($file->accept('1'))->toBeTrue()
+            ->and($file->accept(1))->toBeFalse()
+            ->and($file->accept(true))->toBeFalse();
+    } finally {
+        chdir($cwd);
+        if (is_file($root . '/1')) {
+            unlink($root . '/1');
+        }
+        if (is_dir($root . '/123')) {
+            rmdir($root . '/123');
+        }
+        rmdir($root);
+    }
+});

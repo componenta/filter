@@ -54,5 +54,6 @@ it('does not leak native option warnings or replace the caller error handler', f
             ->and($callerWarnings[0][1])->toBe('caller handler restored');
     } finally {
         restore_error_handler();
+        error_clear_last();
     }
 });

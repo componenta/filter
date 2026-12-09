@@ -57,6 +57,7 @@ it('checks huge exact divisors without pathological factorization time', functio
 
     expect(strlen($number))->toBe(6_021);
 
+    $previousLimit = (int) ini_get('max_execution_time');
     set_time_limit(1);
 
     try {
@@ -64,6 +65,6 @@ it('checks huge exact divisors without pathological factorization time', functio
         expect($filter->accept($number))->toBeTrue()
             ->and($filter->accept('-' . $number . '00e-2'))->toBeTrue();
     } finally {
-        set_time_limit(0);
+        set_time_limit($previousLimit);
     }
 })->group('performance');
