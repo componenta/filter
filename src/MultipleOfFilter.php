@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\NumericFilterState;
+use Componenta\Number\Divisor;
+use Componenta\Number\Exception\InvalidNumberException;
+use Componenta\Number\NumericComparator;
+
 /**
  * Accepts elements whose numeric value is a multiple of the divisor.
  *
@@ -13,20 +18,14 @@ namespace Componenta\Filter;
  */
 final class MultipleOfFilter extends AbstractFilter
 {
-    private readonly array $normalizedDivisor;
-    private ?array $preparedDivisor = null;
+    private readonly Divisor $comparison;
+    private ?float $restoredDivisorComparison = null;
 
     public function __construct(
         private readonly int|float|string $divisor,
         iterable $iterable = []
     ) {
-        $normalized = NumericValueComparator::normalize($divisor);
-
-        if ($normalized === null || $normalized[0] === 0) {
-            throw new \InvalidArgumentException('Divisor must be a valid non-zero numeric value');
-        }
-
-        $this->normalizedDivisor = $normalized;
+        $this->comparison = self::prepareDivisor($divisor);
         parent::__construct($iterable);
     }
 
@@ -42,35 +41,37 @@ final class MultipleOfFilter extends AbstractFilter
 
     public function accept(mixed $value, string|int|null $key = null): bool
     {
-        if (is_int($value) && is_int($this->divisor)) {
-            return $value % $this->divisor === 0;
-        }
-
-        $normalized = NumericValueComparator::normalize($value);
-
-        if ($normalized === null) {
-            return false;
-        }
-
-        if ($normalized[0] === 0) {
+        if ($this->comparison->matches($value)) {
             return true;
         }
 
-        // Equal magnitudes have an exact quotient of 1 or -1.
-        if ($normalized[2] === $this->normalizedDivisor[2]
-            && rtrim($normalized[1], '0') === rtrim($this->normalizedDivisor[1], '0')
-        ) {
-            return true;
+        return is_float($value) && is_finite($value) && $this->acceptFloat($value);
+    }
+
+    public function __serialize(): array
+    {
+        return [
+            'divisor' => NumericFilterState::encodeBound($this->divisor, $this->restoredDivisorComparison),
+            'iterable' => $this->iterable,
+        ];
+    }
+
+    public function __unserialize(array $state): void
+    {
+        $iterable = NumericFilterState::readIterable($state);
+        [$this->divisor, $this->restoredDivisorComparison] = NumericFilterState::readBound($state, self::class, 'divisor');
+        $this->comparison = self::prepareDivisor($this->restoredDivisorComparison ?? $this->divisor);
+        parent::__construct($iterable);
+    }
+
+    private static function prepareDivisor(int|float|string $divisor): Divisor
+    {
+        try {
+            // Filter's established contract has no automatic numeric-string size limit.
+            return new Divisor($divisor, maxInputLength: null);
+        } catch (InvalidNumberException) {
+            throw new \InvalidArgumentException('Divisor must be a valid non-zero numeric value');
         }
-
-        $this->preparedDivisor ??= NumericValueComparator::prepareDivisor($this->normalizedDivisor);
-        $exact = NumericValueComparator::isMultipleOfPrepared($normalized, $this->preparedDivisor);
-
-        if ($exact || !is_float($value)) {
-            return $exact;
-        }
-
-        return $this->acceptFloat($value);
     }
 
     private function acceptFloat(float $value): bool
@@ -83,11 +84,7 @@ final class MultipleOfFilter extends AbstractFilter
 
         // The tolerance compensates for rounding in the tested float, not
         // for loss of precision when converting an exact configured divisor.
-        $normalizedFloatDivisor = NumericValueComparator::normalize($divisor);
-
-        if ($normalizedFloatDivisor === null
-            || NumericValueComparator::compareNormalized($normalizedFloatDivisor, $this->normalizedDivisor) !== 0
-        ) {
+        if (NumericComparator::tryCompareDecimal($divisor, $this->comparison->divisor) !== 0) {
             return false;
         }
 
