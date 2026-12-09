@@ -7,6 +7,7 @@ use Componenta\Filter\GreaterThanEqualsFilter;
 use Componenta\Filter\GreaterThanFilter;
 use Componenta\Filter\LessThanEqualsFilter;
 use Componenta\Filter\LessThanFilter;
+use Componenta\Filter\MultipleOfFilter;
 use Componenta\Filter\RangeFilter;
 
 it('accepts equal open endpoints as an empty filter and can make it inclusive', function (): void {
@@ -89,3 +90,37 @@ it('preserves the comparison and public bound of a previous record serialized at
     'closed range' => ['range-float', RangeFilter::class, 'getMin', ['eq' => '1.234', 'hi' => '1.235']],
     'open range' => ['open-float', BetweenFilter::class, 'getMin', ['eq' => '1.234', 'hi' => '1.235']],
 ]);
+
+it('restores a multiple-of filter from the legacy serialized divisor cache', function (): void {
+    $fixtures = json_decode(
+        file_get_contents(__DIR__ . '/Fixtures/numeric-filter-3.0.0-serialized.json'),
+        true,
+        flags: JSON_THROW_ON_ERROR,
+    );
+    $allowed = ['allowed_classes' => [MultipleOfFilter::class]];
+    $legacy = unserialize(str_replace('#', "\0", $fixtures['multiple-float']), $allowed);
+    $reserialized = unserialize(serialize($legacy), $allowed);
+    $expected = ['exact' => '2.468', 'zero' => '0'];
+
+    expect($legacy)->toBeInstanceOf(MultipleOfFilter::class)
+        ->and($legacy->getDivisor())->toBe(1.23)
+        ->and($legacy->toArray(true))->toBe($expected)
+        ->and($reserialized->getDivisor())->toBe(1.23)
+        ->and($reserialized->toArray(true))->toBe($expected);
+});
+
+it('round trips a multiple-of filter with a precise float divisor and iterable', function (): void {
+    $filter = new MultipleOfFilter(1.234, ['exact' => '2.468', 'fraction' => '2.46', 'zero' => '0']);
+    $previous = ini_set('serialize_precision', '3');
+
+    try {
+        $restored = unserialize(serialize($filter), ['allowed_classes' => [MultipleOfFilter::class]]);
+
+        expect($restored->getDivisor())->toBe(1.234)
+            ->and($restored->toArray(true))->toBe(['exact' => '2.468', 'zero' => '0']);
+    } finally {
+        if ($previous !== false) {
+            ini_set('serialize_precision', $previous);
+        }
+    }
+});

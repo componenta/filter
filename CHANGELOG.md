@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Exact divisibility in `MultipleOfFilter` now uses Componenta Number. The existing unlimited decimal-string policy and float matching policy are retained.
+- Numeric filter serialization retains the divisor configuration without persisting an arithmetic cache, and can restore previous serialized multiple-of filters.
+
 ## [3.0.1] - 2026-12-09
 
 ### Changed

@@ -8,7 +8,7 @@ on:
       - 'phpbench.json.dist'
       - 'src/FilterVarFilter.php'
       - 'src/PercentageFilter.php'
-      - 'src/FloatDecimalString.php'
+      - 'src/MultipleOfFilter.php'
       - 'src/DateRangeFilter.php'
       - 'src/FileExtensionFilter.php'
       - 'src/MergingFilter.php'
