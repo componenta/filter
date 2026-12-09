@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - '.github/workflows/mutation-audit.yml'
+      - '.github/scripts/summarize-mutations.py'
+      - '.github/scripts/test_summarize_mutations.py'
       - 'tests/ExactDivisibilityOracleTest.php'
       - 'tests/Fixtures/divisibility-vectors.json'
       - 'tests/FilterVarInputOwnershipTest.php'
@@ -54,11 +56,18 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
+      - name: Verify mutation summary parser
+        run: python3 -m unittest discover -s .github/scripts -p 'test_summarize_mutations.py'
+
       - name: Run mutation audit
         shell: bash
         run: |
           set -o pipefail
-          ./vendor/bin/pest --mutate --everything --parallel --covered-only --exclude-group=performance 2>&1 | tee mutation-report.txt
+          ./vendor/bin/pest --mutate --everything --parallel --exclude-group=performance 2>&1 | tee mutation-report.txt
+
+      - name: Validate full mutation counts (timeouts are not detections)
+        if: always()
+        run: python3 .github/scripts/summarize-mutations.py mutation-report.txt
 
       - name: Upload mutation report
         if: always()
