@@ -127,3 +127,30 @@ it('round trips a multiple-of filter with a precise float divisor and iterable',
         }
     }
 });
+
+it('rejects malformed serialized multiple-of configuration through the PHP restoration path', function (
+    array $state,
+    string $exception,
+): void {
+    // Let PHP encode state entries, and let PHP invoke the actual restoration
+    // hook. No reflection or manually initialized object is involved.
+    $class = MultipleOfFilter::class;
+    $serialized = serialize($state);
+    $entries = substr($serialized, strpos($serialized, '{') + 1, -1);
+    $payload = sprintf('O:%d:"%s":%d:{%s}', strlen($class), $class, count($state), $entries);
+
+    expect(fn () => unserialize($payload, ['allowed_classes' => [$class]]))->toThrow($exception);
+})->with([
+    'missing iterable' => [['divisor' => 3], UnexpectedValueException::class],
+    'invalid iterable' => [['iterable' => 1, 'divisor' => 3], UnexpectedValueException::class],
+    'missing divisor' => [['iterable' => []], UnexpectedValueException::class],
+    'invalid divisor type' => [['iterable' => [], 'divisor' => true], UnexpectedValueException::class],
+    'missing float bits' => [['iterable' => [], 'divisor' => []], UnexpectedValueException::class],
+    'non-string float bits' => [['iterable' => [], 'divisor' => ['float' => 1]], UnexpectedValueException::class],
+    'short float bits' => [['iterable' => [], 'divisor' => ['float' => '3ff000000000000']], UnexpectedValueException::class],
+    'long float bits' => [['iterable' => [], 'divisor' => ['float' => '3ff00000000000000']], UnexpectedValueException::class],
+    'invalid hexadecimal bits' => [['iterable' => [], 'divisor' => ['float' => '3ff000000000000z']], UnexpectedValueException::class],
+    'invalid comparison bits' => [['iterable' => [], 'divisor' => ['float' => '3ff0000000000000', 'comparison' => 'bad']], UnexpectedValueException::class],
+    'zero divisor' => [['iterable' => [], 'divisor' => 0], InvalidArgumentException::class],
+    'infinite divisor' => [['iterable' => [], 'divisor' => ['float' => '7ff0000000000000']], InvalidArgumentException::class],
+]);

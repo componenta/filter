@@ -52,6 +52,17 @@ jobs:
             echo "$mode: $(wc -l < "$RUNNER_TEMP/before-$mode.txt") baseline observations"
             diff -u "$RUNNER_TEMP/before-$mode.txt" "$RUNNER_TEMP/after-$mode.txt"
           done
+      - name: Reproduce serialized fixtures from the original Filter 3.0.0 release
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=0ad9b1ace20fb96bf879f82580d9a18113133a5e
+          git fetch --no-tags --depth=1 origin "$revision"
+          git worktree add --detach "$RUNNER_TEMP/filter-legacy" "$revision"
+          test "$(git -C "$RUNNER_TEMP/filter-legacy" rev-parse HEAD)" = "$revision"
+          (cd "$RUNNER_TEMP/filter-legacy" && composer install --no-interaction --prefer-dist)
+          php tests/Fixtures/generate-legacy-numeric-filters.php "$RUNNER_TEMP/filter-legacy/vendor/autoload.php" > "$RUNNER_TEMP/legacy-numeric-filters.json"
+          python3 -c 'import json,sys; old,new=[json.load(open(p)) for p in sys.argv[1:]]; assert old.keys() == new.keys(); differences=[k for k in old if old[k]!=new[k]]; print("Legacy fixture comparisons:", len(old), "differences:", differences); assert not differences' tests/Fixtures/numeric-filter-3.0.0-serialized.json "$RUNNER_TEMP/legacy-numeric-filters.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -59,4 +70,5 @@ jobs:
           path: |
             ${{ runner.temp }}/before-*.txt
             ${{ runner.temp }}/after-*.txt
+            ${{ runner.temp }}/legacy-numeric-filters.json
           if-no-files-found: warn

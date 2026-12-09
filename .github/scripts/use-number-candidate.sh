@@ -3,7 +3,7 @@
 # Use the exact reviewed candidate rather than relying on Packagist propagation.
 set -euo pipefail
 
-revision=4df7682cb94bfeeb0247a34c5d73bfe411ba0e58
+revision=608b5a5f31585758f08962398b957aac9f77c51b
 candidate="$RUNNER_TEMP/componenta-number-candidate"
 git init --quiet "$candidate"
 git -C "$candidate" fetch --no-tags --depth=1 https://github.com/componenta/number.git "$revision"
