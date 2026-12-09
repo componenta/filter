@@ -6,14 +6,10 @@ on:
       - '.github/workflows/benchmarks.yml'
       - 'benchmarks/**'
       - 'phpbench.json.dist'
-      - 'src/FilterVarFilter.php'
-      - 'src/PercentageFilter.php'
-      - 'src/MultipleOfFilter.php'
-      - 'src/DateRangeFilter.php'
-      - 'src/FileExtensionFilter.php'
-      - 'src/MergingFilter.php'
-      - 'src/ReplayableSource.php'
+      - 'src/**'
+      - '.github/scripts/use-number-candidate.sh'
       - 'composer.json'
+      - 'composer.lock'
   workflow_dispatch:
     inputs:
       baseline:

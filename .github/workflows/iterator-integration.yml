@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/iterator-integration.yml'
+      - '.github/scripts/use-number-candidate.sh'
       - 'src/MergingFilter.php'
       - 'src/ReplayableSource.php'
       - 'tests/IteratorAggregateLimitBoundaryTest.php'
@@ -11,6 +12,8 @@ on:
       - 'tests/MergingFilterReplayLifecycleTest.php'
       - 'tests/MergingFilterLazySourceTest.php'
       - 'composer.json'
+      - 'composer.lock'
+      - 'phpunit.xml.dist'
   workflow_dispatch:
 
 jobs:
