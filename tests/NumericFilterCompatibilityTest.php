@@ -105,8 +105,11 @@ it('restores a multiple-of filter from the legacy serialized divisor cache', fun
     expect($legacy)->toBeInstanceOf(MultipleOfFilter::class)
         ->and($legacy->getDivisor())->toBe(1.23)
         ->and($legacy->toArray(true))->toBe($expected)
+        ->and($legacy->accept(2.4680000000000004))->toBeFalse()
         ->and($reserialized->getDivisor())->toBe(1.23)
-        ->and($reserialized->toArray(true))->toBe($expected);
+        ->and($reserialized->toArray(true))->toBe($expected)
+        ->and($reserialized->accept(2.4680000000000004))->toBeFalse()
+        ->and((new MultipleOfFilter(1.234))->accept(2.4680000000000004))->toBeTrue();
 });
 
 it('round trips a multiple-of filter with a precise float divisor and iterable', function (): void {

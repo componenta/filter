@@ -39,6 +39,10 @@ jobs:
           coverage: pcov
           tools: composer:v2
 
+      - name: Select pinned Number candidate (unification branch only)
+        if: github.ref == 'refs/heads/refactor/unify-filter-number'
+        run: bash .github/scripts/use-number-candidate.sh
+
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 

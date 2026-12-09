@@ -38,6 +38,10 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
           tools: composer:v2
+      - name: Select pinned Number candidate (unification branch only)
+        if: github.ref == 'refs/heads/refactor/unify-filter-number'
+        run: bash .github/scripts/use-number-candidate.sh
+
       - run: composer install --no-interaction --prefer-dist
       - name: Prepare comparison baseline
         env:

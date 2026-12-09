@@ -13,7 +13,8 @@ composer require componenta/filter
 - PHP 8.4+
 - PHP extensions `ctype` and `filter`
 - `componenta/arrayable`
-- `componenta/iterator` ^1.1.3 (reentrant replay and interrupted source-read safety)
+- `componenta/iterator` ^1.1.3 or ^2.0 (reentrant replay and interrupted source-read safety)
+- `componenta/number` ^1.2
 
 ## Contracts
 

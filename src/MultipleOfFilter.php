@@ -7,7 +7,6 @@ namespace Componenta\Filter;
 use Componenta\Filter\Internal\NumericFilterState;
 use Componenta\Number\Divisor;
 use Componenta\Number\Exception\InvalidNumberException;
-use Componenta\Number\NumericComparator;
 
 /**
  * Accepts elements whose numeric value is a multiple of the divisor.
@@ -46,11 +45,14 @@ final class MultipleOfFilter extends AbstractFilter
             return $value % $this->divisor === 0;
         }
 
-        if ($this->comparison->matches($value)) {
-            return true;
+        // Legacy low-precision serialized divisors can have a public value
+        // different from the restored exact comparison. Their native fallback
+        // was ineligible because conversion did not retain the exact divisor.
+        if ($this->restoredDivisorComparison !== null && $this->restoredDivisorComparison !== $this->divisor) {
+            return $this->comparison->matches($value);
         }
 
-        return is_float($value) && is_finite($value) && $this->acceptFloat($value);
+        return $this->comparison->matchesApproximately($value, useRoundedQuotient: true);
     }
 
     public function __serialize(): array
@@ -77,45 +79,5 @@ final class MultipleOfFilter extends AbstractFilter
         } catch (InvalidNumberException) {
             throw new \InvalidArgumentException('Divisor must be a valid non-zero numeric value');
         }
-    }
-
-    private function acceptFloat(float $value): bool
-    {
-        $divisor = (float) $this->divisor;
-
-        if (!is_finite($divisor) || $divisor == 0.0) {
-            return false;
-        }
-
-        // The tolerance compensates for rounding in the tested float, not
-        // for loss of precision when converting an exact configured divisor.
-        if (NumericComparator::tryCompareDecimal($divisor, $this->comparison->divisor) !== 0) {
-            return false;
-        }
-
-        $quotient = $value / $divisor;
-
-        if (!is_finite($quotient)) {
-            return false;
-        }
-
-        if (abs($quotient) > 9_007_199_254_740_992.0) {
-            return false;
-        }
-
-        $nearestInteger = round($quotient);
-
-        if ($nearestInteger == 0.0) {
-            return false;
-        }
-
-        if (($nearestInteger * $divisor) === $value) {
-            return true;
-        }
-
-        $scaledTolerance = PHP_FLOAT_EPSILON * max(1.0, abs($quotient)) * 8;
-        $tolerance = min(1.0e-9, $scaledTolerance);
-
-        return abs($quotient - $nearestInteger) <= $tolerance;
     }
 }

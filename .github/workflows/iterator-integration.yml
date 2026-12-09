@@ -30,6 +30,10 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
           tools: composer:v2
+      - name: Select pinned Number candidate (unification branch only)
+        if: github.ref == 'refs/heads/refactor/unify-filter-number'
+        run: bash .github/scripts/use-number-candidate.sh
+
       - name: Install with released Iterator 2
         run: composer update --no-interaction --prefer-dist --with=componenta/iterator:^2.0
       - run: composer show componenta/iterator

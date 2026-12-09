@@ -13,7 +13,8 @@ composer require componenta/filter
 - PHP 8.4+
 - Расширения PHP `ctype` и `filter`
 - `componenta/arrayable`
-- `componenta/iterator` ^1.1.3 (защита от повторного входа и прерывания чтения источника)
+- `componenta/iterator` ^1.1.3 или ^2.0 (защита от повторного входа и прерывания чтения источника)
+- `componenta/number` ^1.2
 
 ## Контракты
 
