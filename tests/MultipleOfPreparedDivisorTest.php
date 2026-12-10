@@ -5,9 +5,24 @@ declare(strict_types=1);
 use Componenta\Filter\MultipleOfFilter;
 
 it('uses exact integer remainder semantics even at integer boundaries', function (): void {
-    foreach ([PHP_INT_MIN, PHP_INT_MAX, -3, -1, 0, 1, 3] as $value) {
-        foreach ([PHP_INT_MIN, PHP_INT_MAX, -3, -1, 1, 3] as $divisor) {
-            expect((new MultipleOfFilter($divisor))->accept($value))->toBe($value % $divisor === 0);
+    // Expected results are exact rational divisibility, independently
+    // checked for both 32-bit and 64-bit native integer limits. Do not use
+    // the same remainder expression as MultipleOfFilter's integer path.
+    $divisors = [PHP_INT_MIN, PHP_INT_MAX, -3, -1, 1, 3];
+    foreach ([
+        [PHP_INT_MIN, [true, false, false, true, true, false]],
+        [PHP_INT_MAX, [false, true, false, true, true, false]],
+        [-3, [false, false, true, true, true, true]],
+        [-1, [false, false, false, true, true, false]],
+        [0, [true, true, true, true, true, true]],
+        [1, [false, false, false, true, true, false]],
+        [3, [false, false, true, true, true, true]],
+    ] as [$value, $expected]) {
+        foreach ($divisors as $index => $divisor) {
+            expect((new MultipleOfFilter($divisor))->accept($value))->toBe(
+                $expected[$index],
+                "integer divisibility: $value / $divisor",
+            );
         }
     }
 });
