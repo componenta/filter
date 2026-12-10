@@ -75,14 +75,17 @@ it('preserves strict float and binary string identity even with overlapping byte
 
     // Independent strict identity oracle. No string conversion or use of
     // the filter's scalar key implementation to determine expected values.
-    $expected = [];
-    $source = [...$values, ...array_reverse($values)];
-    foreach ($source as $value) {
-        if (!in_array($value, $expected, true)) {
-            $expected[] = $value;
+    // Reverse the first occurrences, not the entire palindromic source.
+    // Reversing the latter would repeat exactly the same observation.
+    foreach ([$values, array_reverse($values)] as $order) {
+        $expected = [];
+        $source = [...$order, ...array_reverse($order)];
+        foreach ($source as $value) {
+            if (!in_array($value, $expected, true)) {
+                $expected[] = $value;
+            }
         }
-    }
 
-    expect((new UniqueFilter($source))->toArray())->toBe($expected)
-        ->and((new UniqueFilter(array_reverse($source)))->toArray())->toBe($expected);
+        expect((new UniqueFilter($source))->toArray())->toBe($expected);
+    }
 });
