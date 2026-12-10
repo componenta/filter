@@ -319,6 +319,7 @@ it('rejects invalid absolute spellings even when their interpreted instants lie 
         ->and(fn () => new DateRangeFilter($minimum, $invalid, timezone: $timezone))->toThrow(InvalidArgumentException::class);
 })->with([
     'negative offset exceeds 23 hours' => ['2026-06-02T12:34:56-24:00', '2026-06-03T12:34:56Z'],
+    'non-digit year with explicit offset' => ['.026-06-02T12:34:56Z', '2026-06-02T12:34:56Z'],
     'lowercase time separator' => ['2026-06-02t12:34:56Z', '2026-06-02T12:34:56Z'],
     'tab time separator' => ["2026-06-02\t12:34:56Z", '2026-06-02T12:34:56Z'],
     'dot before minute' => ['2026-06-02T12.34:56Z', '2026-06-02T12:34:56Z'],
