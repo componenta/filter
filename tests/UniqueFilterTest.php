@@ -58,3 +58,44 @@ it('preserves original iterator keys even when array materialization would merge
         [null, 'fifth'],
     ]);
 });
+
+
+it('keeps object and array uniqueness independent across interleaved traversals', function (): void {
+    $object = new stdClass();
+    $other = new stdClass();
+    $filter = new UniqueFilter([
+        'object' => $object,
+        'object-repeat' => $object,
+        'array' => [1],
+        'array-repeat' => [1],
+        'other-object' => $other,
+        'other-array' => ['1'],
+        'scalar' => 1,
+        'scalar-repeat' => 1,
+    ]);
+    $expected = [
+        'object' => $object,
+        'array' => [1],
+        'other-object' => $other,
+        'other-array' => ['1'],
+        'scalar' => 1,
+    ];
+    $first = $filter->getIterator();
+    $second = $filter->getIterator();
+
+    foreach ($expected as $key => $value) {
+        expect($first->valid())->toBeTrue()
+            ->and($first->key())->toBe($key)
+            ->and($first->current())->toBe($value);
+        $first->next();
+
+        expect($second->valid())->toBeTrue()
+            ->and($second->key())->toBe($key)
+            ->and($second->current())->toBe($value);
+        $second->next();
+    }
+
+    expect($first->valid())->toBeFalse()
+        ->and($second->valid())->toBeFalse()
+        ->and($filter->toArray(true))->toBe($expected);
+});
