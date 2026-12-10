@@ -12,12 +12,23 @@ it('preserves strict scalar equality including binary strings, infinities and si
         ->and(fdiv(1.0, $result[9]))->toBe(-INF);
 });
 
-it('never deduplicates NaN', function (): void {
-    $result = (new UniqueFilter([NAN, NAN, NAN]))->toArray();
-    expect($result)->toHaveCount(3);
+it('never deduplicates NaN or replaces its original value and key', function (): void {
+    // Quiet NaNs with different payloads and signs, including a repeated
+    // bit pattern. Strict inequality does not authorize rewriting values.
+    $bits = [
+        'first' => '7ff8000000000001',
+        7 => 'fff8000000000042',
+        'repeat' => '7ff8000000000001',
+    ];
+    $source = array_map(static fn (string $encoded): float => unpack('Evalue', hex2bin($encoded))['value'], $bits);
+    $result = (new UniqueFilter($source))->toArray(true);
+
+    expect(array_keys($result))->toBe(['first', 7, 'repeat']);
     foreach ($result as $value) {
-        expect(is_nan($value))->toBeTrue();
+        expect(is_float($value) && is_nan($value))->toBeTrue();
     }
+
+    expect(array_map(static fn (float $value): string => bin2hex(pack('E', $value)), $result))->toBe($bits);
 });
 
 it('preserves strict identity of objects and resources and strict array comparison', function (): void {
