@@ -37,6 +37,10 @@ def main():
     print(f"Generated: {generated} mutations across {files} files")
     print(", ".join(f"{key}: {value}" for key, value in counts.items()))
     print(f"Detection rate (all generated mutations, timeouts excluded from numerator): {100 * counts['tested'] / generated:.2f}%")
+    # Enforce the agreed threshold against exact counts, not the rounded
+    # display score or Pest's timeout-inclusive score.
+    if 100 * counts["tested"] < 90 * generated:
+        raise SystemExit("Mutation detection rate below 90% (timeouts excluded)")
 
 
 if __name__ == "__main__":
