@@ -303,3 +303,44 @@ it('rejects exactly the repeated local wall-time interval during the autumn tran
         ->and($filter->accept('2026-10-25T02:00:00.000000+02:00'))->toBeTrue()
         ->and($filter->accept('2026-10-25T02:59:59.999999+01:00'))->toBeTrue();
 });
+
+
+it('rejects invalid absolute spellings even when their interpreted instants lie inside the range', function (string $invalid, string $valid): void {
+    $timezone = new DateTimeZone('UTC');
+    $minimum = '2026-06-01T00:00:00Z';
+    $maximum = '2026-06-04T00:00:00Z';
+    $filter = new DateRangeFilter($minimum, $maximum, timezone: $timezone);
+
+    // Check an independently specified, in-range UTC instant first.
+    // Rejection must be caused by the spelling, not interval membership.
+    expect($filter->accept($valid))->toBeTrue()
+        ->and($filter->accept($invalid))->toBeFalse()
+        ->and(fn () => new DateRangeFilter($invalid, $maximum, timezone: $timezone))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => new DateRangeFilter($minimum, $invalid, timezone: $timezone))->toThrow(InvalidArgumentException::class);
+})->with([
+    'negative offset exceeds 23 hours' => ['2026-06-02T12:34:56-24:00', '2026-06-03T12:34:56Z'],
+    'lowercase time separator' => ['2026-06-02t12:34:56Z', '2026-06-02T12:34:56Z'],
+    'tab time separator' => ["2026-06-02\t12:34:56Z", '2026-06-02T12:34:56Z'],
+    'dot before minute' => ['2026-06-02T12.34:56Z', '2026-06-02T12:34:56Z'],
+    'dot before second' => ['2026-06-02T12:34.56Z', '2026-06-02T12:34:56Z'],
+]);
+
+it('rejects truncated absolute dates without PHP diagnostics', function (): void {
+    $filter = new DateRangeFilter('2026-06-01T00:00:00Z', '2026-06-04T00:00:00Z', timezone: new DateTimeZone('UTC'));
+    $diagnostics = [];
+    set_error_handler(static function (int $severity, string $message) use (&$diagnostics): bool {
+        $diagnostics[] = [$severity, $message];
+
+        return true;
+    }, E_WARNING | E_NOTICE);
+
+    try {
+        foreach (['', '1', '2026', '2026-', '2026-0', '2026-06', '2026-06-', '2026-06-0'] as $invalid) {
+            expect($filter->accept($invalid))->toBeFalse();
+        }
+
+        expect($diagnostics)->toBe([]);
+    } finally {
+        restore_error_handler();
+    }
+});
