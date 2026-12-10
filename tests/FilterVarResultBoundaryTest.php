@@ -53,13 +53,30 @@ it('treats callback results as atomic values in all native array modes', functio
     }
 });
 
-it('does not hide exceptions raised by a configured callback', function (): void {
+it('propagates the original callback exception without processing subsequent leaves', function (): void {
+    $failure = new DomainException('callback failure', 42);
+    $seen = [];
     $filter = new FilterVarFilter(FILTER_CALLBACK, [
         'flags' => FILTER_REQUIRE_ARRAY,
-        'options' => static fn(): never => throw new DomainException('callback failure'),
+        'options' => static function (string $value) use ($failure, &$seen): bool {
+            $seen[] = $value;
+            if ($value === 'fail') {
+                throw $failure;
+            }
+
+            return true;
+        },
     ]);
 
-    expect(fn() => $filter->accept(['value']))->toThrow(DomainException::class, 'callback failure');
+    $observed = null;
+    try {
+        $filter->accept(['before', ['fail', 'unvisited'], 'after']);
+    } catch (Throwable $error) {
+        $observed = $error;
+    }
+
+    expect($observed)->toBe($failure)
+        ->and($seen)->toBe(['before', 'fail']);
 });
 
 it('preserves native callback argument coercion and input order in array modes', function (): void {
