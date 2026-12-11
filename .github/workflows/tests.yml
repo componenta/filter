@@ -40,6 +40,10 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
+      - name: Verify installed Number candidate
+        if: github.ref == 'refs/heads/refactor/unify-filter-number'
+        run: bash .github/scripts/use-number-candidate.sh --verify-installed
+
       - name: Run Pest
         run: composer test
 

@@ -39,6 +39,9 @@ jobs:
         run: bash .github/scripts/use-number-candidate.sh
 
       - run: composer install --no-interaction --prefer-dist
+      - name: Verify installed Number candidate
+        if: github.ref == 'refs/heads/refactor/unify-filter-number'
+        run: bash .github/scripts/use-number-candidate.sh --verify-installed
       - name: Prepare comparison baseline
         env:
           BASE_REF: ${{ inputs.baseline || github.event.repository.default_branch }}
@@ -57,6 +60,9 @@ jobs:
           (
             cd "$baseline_dir"
             composer install --no-interaction --prefer-dist
+            if [[ "$GITHUB_REF" == 'refs/heads/refactor/unify-filter-number' ]]; then
+              bash "$GITHUB_WORKSPACE/.github/scripts/use-number-candidate.sh" --verify-installed
+            fi
           )
       - name: Run baseline PHPBench
         shell: bash

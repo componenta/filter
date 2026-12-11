@@ -39,6 +39,9 @@ jobs:
 
       - name: Install with released Iterator 2
         run: composer update --no-interaction --prefer-dist --with=componenta/iterator:^2.0
+      - name: Verify installed Number candidate
+        if: github.ref == 'refs/heads/refactor/unify-filter-number'
+        run: bash .github/scripts/use-number-candidate.sh --verify-installed
       - run: composer show componenta/iterator
       - run: composer test
       - run: ./vendor/bin/pest --order-by=random --random-order-seed=20260912

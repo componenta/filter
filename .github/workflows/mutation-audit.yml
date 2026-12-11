@@ -44,6 +44,10 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
+      - name: Verify installed Number candidate
+        if: github.ref == 'refs/heads/refactor/unify-filter-number'
+        run: bash .github/scripts/use-number-candidate.sh --verify-installed
+
       - name: Verify mutation summary parser
         run: python3 -m unittest discover -s .github/scripts -p 'test_summarize_mutations.py'
 

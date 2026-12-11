@@ -25,6 +25,8 @@ jobs:
           coverage: none
       - run: bash .github/scripts/use-number-candidate.sh
       - run: composer install --no-interaction --prefer-dist
+      - name: Verify installed Number candidate
+        run: bash .github/scripts/use-number-candidate.sh --verify-installed
       - name: Independently verify exact numeric fixture expectations
         shell: bash
         run: |
@@ -40,7 +42,7 @@ jobs:
           git fetch --no-tags --depth=1 origin "$baseline"
           git worktree add --detach "$RUNNER_TEMP/filter-before" "$baseline"
           cp composer.json composer.lock "$RUNNER_TEMP/filter-before/"
-          (cd "$RUNNER_TEMP/filter-before" && composer install --no-interaction --prefer-dist)
+          (cd "$RUNNER_TEMP/filter-before" && composer install --no-interaction --prefer-dist && bash "$GITHUB_WORKSPACE/.github/scripts/use-number-candidate.sh" --verify-installed)
           echo "Baseline: $baseline"
           echo "Candidate: $GITHUB_SHA"
       - name: Compare native and exact decimal predicates against baseline
