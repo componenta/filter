@@ -3,7 +3,7 @@
 # Use the exact reviewed candidate rather than relying on Packagist propagation.
 set -euo pipefail
 
-revision=dd4d4d7842329638f9c18e61707c84e737751858
+revision=e8cabb25e90e12cc2e3e7c518b0bf689bfe97873
 candidate="$RUNNER_TEMP/componenta-number-candidate"
 
 if [[ "$#" -eq 1 && "$1" == "--verify-installed" ]]; then
