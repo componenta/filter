@@ -33,15 +33,20 @@ jobs:
       - name: Lint PHP sources and tests
         run: find src tests benchmarks -name '*.php' -print0 | xargs -0 -n1 php -l
 
-      - name: Select pinned Number candidate (unification branch only)
-        if: github.ref == 'refs/heads/refactor/unify-filter-number'
+      - name: Select pinned Number candidate on unification branches
+        id: number
+        if: >-
+          github.ref == 'refs/heads/refactor/unify-filter-number' ||
+          github.ref == 'refs/heads/refactor/shared-contracts-20261212' ||
+          github.head_ref == 'refactor/shared-contracts-20261212' ||
+          github.base_ref == 'refactor/shared-contracts-20261212'
         run: bash .github/scripts/use-number-candidate.sh
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
       - name: Verify installed Number candidate
-        if: github.ref == 'refs/heads/refactor/unify-filter-number'
+        if: steps.number.outcome == 'success'
         run: bash .github/scripts/use-number-candidate.sh --verify-installed
 
       - name: Run Pest
