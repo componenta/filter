@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\MatchesStringList;
+
 /**
  * Accepts elements whose string value equals any of the allowed strings.
  */
 final class StringEqualsAnyFilter extends AbstractFilter
 {
+    use MatchesStringList;
+
     private readonly array $allowed;
-    /** @var array<string, true>|null */
-    private ?array $index = null;
-    private bool $compared = false;
 
     public function __construct(
         array $allowed,
@@ -51,32 +52,10 @@ final class StringEqualsAnyFilter extends AbstractFilter
             return false;
         }
 
-        if ($this->index === null) {
-            if (!$this->compared) {
-                $this->compared = true;
-
-                if ($this->caseSensitive) {
-                    return in_array($stringValue, $this->allowed, true);
-                }
-
-                foreach ($this->allowed as $candidate) {
-                    if (strcasecmp($candidate, $stringValue) === 0) {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-
-            $index = [];
-
-            foreach ($this->allowed as $candidate) {
-                $index['s:' . ($this->caseSensitive ? $candidate : strtolower($candidate))] = true;
-            }
-
-            $this->index = $index;
+        if ($this->index !== null) {
+            return isset($this->index['s:' . ($this->caseSensitive ? $stringValue : strtolower($stringValue))]);
         }
 
-        return isset($this->index['s:' . ($this->caseSensitive ? $stringValue : strtolower($stringValue))]);
+        return $this->matchesUnindexedList($stringValue, $this->allowed, $this->caseSensitive);
     }
 }
