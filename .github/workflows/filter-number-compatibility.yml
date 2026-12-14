@@ -1,7 +1,7 @@
 name: Filter Number Compatibility
 on:
   push:
-    branches: [refactor/unify-filter-number, refactor/shared-contracts-20261212]
+    branches: [refactor/shared-contracts-20261212]
   workflow_dispatch:
 
 permissions:

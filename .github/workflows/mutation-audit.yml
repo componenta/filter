@@ -40,7 +40,6 @@ jobs:
       - name: Select pinned Number candidate on unification branches
         id: number
         if: >-
-          github.ref == 'refs/heads/refactor/unify-filter-number' ||
           github.ref == 'refs/heads/refactor/shared-contracts-20261212'
         run: bash .github/scripts/use-number-candidate.sh
 
