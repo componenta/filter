@@ -40,7 +40,7 @@ jobs:
       - name: Select pinned Number candidate on unification branches
         id: number
         if: >-
-          github.ref == 'refs/heads/refactor/shared-contracts-20261212'
+          github.ref == 'refs/heads/dev'
         run: bash .github/scripts/use-number-candidate.sh
 
       - name: Install dependencies
