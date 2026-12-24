@@ -9,8 +9,13 @@ namespace Componenta\Filter;
  */
 final class ExcludeFilter extends AbstractFilter
 {
+    /** @var array<array-key, mixed> */
     private readonly array $excluded;
 
+    /**
+     * @param array<array-key, mixed> $excluded
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $excluded,
         private readonly bool $strict = true,
@@ -20,6 +25,7 @@ final class ExcludeFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, mixed> $excluded */
     public function withExcluded(array $excluded): static
     {
         return new self($excluded, $this->strict, $this->iterable);
@@ -30,6 +36,7 @@ final class ExcludeFilter extends AbstractFilter
         return new self($this->excluded, $strict, $this->iterable);
     }
 
+    /** @return array<array-key, mixed> */
     public function getExcluded(): array
     {
         return $this->excluded;

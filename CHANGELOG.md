@@ -1,11 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [3.0.2] - 2026-12-24
 
 ### Changed
 
 - Exact and approximate divisibility in `MultipleOfFilter` now use Componenta Number 1.2. The existing unlimited decimal-string policy and native rounded-quotient matching policy are retained. The native integer hot path remains allocation-free.
-- Numeric filter serialization retains the divisor configuration without persisting an arithmetic cache, and can restore previous serialized multiple-of filters.
+- Numeric filters use `Componenta\Number\NumericEncoding`. Rebuild older serialized filters from the original settings before upgrading. Obsolete property names, plain float bounds and conflicting comparison fields now cause `UnexpectedValueException`.
+- Date ranges compare full instants even outside the 32-bit Unix timestamp range. Local times in named zones require a representable transition window.
+- `StringList::normalize()` is available for validating and copying keyed string options in other packages.
 
 ## [3.0.1] - 2026-12-09
 

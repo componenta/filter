@@ -9,10 +9,15 @@ namespace Componenta\Filter;
  */
 final class KeyInFilter extends AbstractFilter
 {
+    /** @var array<array-key, int|string|null> */
     private readonly array $allowedKeys;
     /** @var array<string, true> */
     private readonly array $index;
 
+    /**
+     * @param array<array-key, int|string|null> $allowedKeys
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $allowedKeys,
         iterable $iterable = []
@@ -28,11 +33,13 @@ final class KeyInFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, int|string|null> $allowedKeys */
     public function withAllowedKeys(array $allowedKeys): static
     {
         return new self($allowedKeys, $this->iterable);
     }
 
+    /** @return array<array-key, int|string|null> */
     public function getAllowedKeys(): array
     {
         return $this->allowedKeys;

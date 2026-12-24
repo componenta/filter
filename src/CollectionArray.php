@@ -11,6 +11,10 @@ final class CollectionArray
     {
     }
 
+    /**
+     * @param iterable<array-key|null, mixed> $iterable
+     * @return array<array-key, mixed>
+     */
     public static function from(iterable $iterable, bool $preserveKeys): array
     {
         if (!$preserveKeys) {

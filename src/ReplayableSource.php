@@ -9,15 +9,18 @@ use Componenta\Stdlib\ReplayableIterator;
 /**
  * Defers the initialization of a shared replay cache until its first read.
  *
+ * @implements \IteratorAggregate<mixed, mixed>
  * @internal
  */
 final class ReplayableSource implements \IteratorAggregate
 {
+    /** @var ReplayableIterator<mixed, mixed>|null */
     private ?ReplayableIterator $replayable = null;
     private ?\Throwable $failure = null;
     private bool $initializing = false;
 
-    public function __construct(private ?\Traversable $source)
+    /** @param \Traversable<mixed, mixed> $source */
+    public function __construct(private \Traversable $source)
     {
     }
 
@@ -48,12 +51,12 @@ final class ReplayableSource implements \IteratorAggregate
 
         try {
             $this->replayable = new ReplayableIterator($this->source);
-            $this->source = null;
+            unset($this->source);
         } catch (\Throwable $failure) {
             $this->failure = $failure;
 
             try {
-                $this->source = null;
+                unset($this->source);
                 $this->replayable = null;
             } finally {
                 throw $failure;
@@ -62,8 +65,8 @@ final class ReplayableSource implements \IteratorAggregate
             if ($this->replayable === null && $this->failure === null) {
                 $this->failure = new \LogicException('Replay source initialization was interrupted');
                 try {
-                    $this->source = null;
-                } catch (\Throwable) {
+                    unset($this->source);
+                } catch (\Throwable) { // @phpstan-ignore catch.neverThrown (Releasing the source may run a throwing destructor.)
                     // Preserve the interruption as the primary failure.
                 }
             }

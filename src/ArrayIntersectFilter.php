@@ -9,9 +9,15 @@ namespace Componenta\Filter;
  */
 final class ArrayIntersectFilter extends AbstractFilter
 {
+    /** @var array<array-key, mixed> */
     private readonly array $allowed;
+    /** @var array<string, true>|null */
     private readonly ?array $scalarIndex;
 
+    /**
+     * @param array<array-key, mixed> $allowed
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $allowed,
         iterable $iterable = []
@@ -21,11 +27,13 @@ final class ArrayIntersectFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, mixed> $allowed */
     public function withAllowed(array $allowed): static
     {
         return new self($allowed, $this->iterable);
     }
 
+    /** @return array<array-key, mixed> */
     public function getAllowed(): array
     {
         return $this->allowed;

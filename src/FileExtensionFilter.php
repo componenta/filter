@@ -13,8 +13,13 @@ final class FileExtensionFilter extends AbstractFilter
 {
     use MatchesStringList;
 
+    /** @var array<array-key, string> */
     private readonly array $allowedExtensions;
 
+    /**
+     * @param array<array-key, string> $allowedExtensions
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $allowedExtensions,
         private readonly bool $caseSensitive = false,
@@ -24,6 +29,7 @@ final class FileExtensionFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, string> $allowedExtensions */
     public function withAllowedExtensions(array $allowedExtensions): static
     {
         return new self($allowedExtensions, $this->caseSensitive, $this->iterable);
@@ -34,6 +40,7 @@ final class FileExtensionFilter extends AbstractFilter
         return new self($this->allowedExtensions, $caseSensitive, $this->iterable);
     }
 
+    /** @return array<array-key, string> */
     public function getAllowedExtensions(): array
     {
         return $this->allowedExtensions;

@@ -9,8 +9,13 @@ namespace Componenta\Filter;
  */
 final class InArrayFilter extends AbstractFilter
 {
+    /** @var array<array-key, mixed> */
     private readonly array $allowed;
 
+    /**
+     * @param array<array-key, mixed> $allowed
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $allowed,
         private readonly bool $strict = true,
@@ -20,6 +25,7 @@ final class InArrayFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, mixed> $allowed */
     public function withAllowed(array $allowed): static
     {
         return new self($allowed, $this->strict, $this->iterable);
@@ -30,6 +36,7 @@ final class InArrayFilter extends AbstractFilter
         return new self($this->allowed, $strict, $this->iterable);
     }
 
+    /** @return array<array-key, mixed> */
     public function getAllowed(): array
     {
         return $this->allowed;

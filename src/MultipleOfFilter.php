@@ -7,6 +7,7 @@ namespace Componenta\Filter;
 use Componenta\Filter\Internal\NumericFilterState;
 use Componenta\Number\Divisor;
 use Componenta\Number\Exception\InvalidNumberException;
+use Componenta\Number\NumericEncoding;
 
 /**
  * Accepts elements whose numeric value is a multiple of the divisor.
@@ -18,8 +19,8 @@ use Componenta\Number\Exception\InvalidNumberException;
 final class MultipleOfFilter extends AbstractFilter
 {
     private readonly Divisor $comparison;
-    private ?float $restoredDivisorComparison = null;
 
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly int|float|string $divisor,
         iterable $iterable = []
@@ -45,30 +46,24 @@ final class MultipleOfFilter extends AbstractFilter
             return $value % $this->divisor === 0;
         }
 
-        // Legacy low-precision serialized divisors can have a public value
-        // different from the restored exact comparison. Their native fallback
-        // was ineligible because conversion did not retain the exact divisor.
-        if ($this->restoredDivisorComparison !== null && $this->restoredDivisorComparison !== $this->divisor) {
-            return $this->comparison->matches($value);
-        }
-
         return $this->comparison->matchesApproximately($value, useRoundedQuotient: true);
     }
 
     public function __serialize(): array
     {
         return [
-            'divisor' => NumericFilterState::encodeBound($this->divisor, $this->restoredDivisorComparison),
+            'divisor' => NumericEncoding::encode($this->divisor),
             'iterable' => $this->iterable,
         ];
     }
 
+    /** @param array<array-key, mixed> $state */
     public function __unserialize(array $state): void
     {
-        $iterable = NumericFilterState::readIterable($state);
-        [$this->divisor, $this->restoredDivisorComparison] = NumericFilterState::readBound($state, self::class, 'divisor');
-        $this->comparison = self::prepareDivisor($this->restoredDivisorComparison ?? $this->divisor);
-        parent::__construct($iterable);
+        $this->__construct(
+            NumericFilterState::readBound($state['divisor'] ?? null),
+            NumericFilterState::readIterable($state['iterable'] ?? null),
+        );
     }
 
     private static function prepareDivisor(int|float|string $divisor): Divisor

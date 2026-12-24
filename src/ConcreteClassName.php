@@ -34,6 +34,7 @@ final class ConcreteClassName
         }
     }
 
+    /** @param array<array-key, string> $candidates */
     public static function contains(array $candidates, string $actual): bool
     {
         foreach ($candidates as $candidate) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\NumericFilterState;
 use Componenta\Filter\Internal\PreparesNumericRange;
 
 /**
@@ -13,6 +14,7 @@ final class BetweenFilter extends AbstractFilter
 {
     use PreparesNumericRange;
 
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly int|float|string $min,
         private readonly int|float|string $max,
@@ -69,14 +71,19 @@ final class BetweenFilter extends AbstractFilter
         return $this->serializeRange() + ['inclusive' => $this->inclusive];
     }
 
+    /** @param array<array-key, mixed> $state */
     public function __unserialize(array $state): void
     {
-        $inclusive = $state['inclusive'] ?? $state["\0" . self::class . "\0inclusive"] ?? null;
+        $inclusive = $state['inclusive'] ?? null;
         if (!is_bool($inclusive)) {
             throw new \UnexpectedValueException('Invalid serialized numeric filter inclusivity.');
         }
 
-        $this->inclusive = $inclusive;
-        $this->restoreRange($state, $inclusive);
+        $this->__construct(
+            NumericFilterState::readBound($state['min'] ?? null),
+            NumericFilterState::readBound($state['max'] ?? null),
+            $inclusive,
+            NumericFilterState::readIterable($state['iterable'] ?? null),
+        );
     }
 }

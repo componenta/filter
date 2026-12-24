@@ -24,7 +24,14 @@ it('accepts PHP numeric whitespace consistently without accepting other bytes', 
         ->and((new OddNumberFilter())->accept($value))->toBeFalse()
         ->and((new RangeFilter(42, 42))->accept($value))->toBeTrue()
         ->and((new MultipleOfFilter(2))->accept($value))->toBeTrue();
-})->with([" ", "\t", "\n", "\r", "\v", "\f"]);
+})->with([
+    'space' => ' ',
+    'horizontal tab' => "\t",
+    'line feed' => "\n",
+    'carriage return' => "\r",
+    'vertical tab' => "\v",
+    'form feed' => "\f",
+]);
 
 it('rejects null bytes in numeric configuration and date strings', function (): void {
     expect(fn() => new RangeFilter("42\0", 100))->toThrow(InvalidArgumentException::class)

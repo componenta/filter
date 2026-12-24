@@ -9,6 +9,7 @@ namespace Componenta\Filter;
  */
 final class NotFilter extends AbstractFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly PredicateInterface $filter,
         iterable $iterable = []

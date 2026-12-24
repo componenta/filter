@@ -4,13 +4,22 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\RegexPattern;
+
 /**
  * Accepts elements that pass PHP's filter_var() validation.
+ *
+ * @phpstan-type FilterOptions int|array{flags?: int, ...}
  */
 final class FilterVarFilter extends AbstractFilter
 {
+    /** @var FilterOptions */
     private readonly array|int $options;
 
+    /**
+     * @param array<array-key, mixed>|int $options
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         private readonly int $filter,
         array|int $options = 0,
@@ -38,6 +47,7 @@ final class FilterVarFilter extends AbstractFilter
         return new self($filter, $this->options, $this->iterable);
     }
 
+    /** @param array<array-key, mixed>|int $options */
     public function withOptions(array|int $options): static
     {
         return new self($this->filter, $options, $this->iterable);
@@ -48,6 +58,7 @@ final class FilterVarFilter extends AbstractFilter
         return $this->filter;
     }
 
+    /** @return FilterOptions */
     public function getOptions(): array|int
     {
         return $this->options;
@@ -57,7 +68,7 @@ final class FilterVarFilter extends AbstractFilter
     {
         $options = $this->options;
 
-        if ($this->filter === FILTER_CALLBACK) {
+        if ($this->filter === FILTER_CALLBACK && is_array($options)) {
             $options['flags'] = self::flags($options) & ~FILTER_NULL_ON_FAILURE;
         }
 
@@ -111,6 +122,7 @@ final class FilterVarFilter extends AbstractFilter
         }
     }
 
+    /** @param FilterOptions $options */
     private function acceptScalar(
         mixed $value,
         array|int $options,
@@ -134,6 +146,9 @@ final class FilterVarFilter extends AbstractFilter
     /**
      * Walk arrays in native depth-first input order without changing their
      * references or recursing through the native filter extension.
+     *
+     * @param array<array-key, mixed> $values
+     * @param FilterOptions $options
      */
     private function acceptArray(
         array $values,
@@ -221,6 +236,8 @@ final class FilterVarFilter extends AbstractFilter
     /**
      * Returns null when a value requires the general nonmutating walker.
      * No references from the original array are passed to filter_var().
+     *
+     * @param array<array-key, mixed> $values
      */
     private function acceptFlatScalars(
         array $values,
@@ -251,13 +268,18 @@ final class FilterVarFilter extends AbstractFilter
     private static function isKnownFilter(int $filter): bool
     {
         static $filterIds = null;
-
-        $filterIds ??= array_map(filter_id(...), filter_list());
+        if (!is_array($filterIds)) {
+            $filterIds = array_map(filter_id(...), filter_list());
+        }
 
         return in_array($filter, $filterIds, true);
     }
 
-    private static function assertValidOptions(int $filter, array|int $options): void
+    /**
+     * @param array<array-key, mixed>|int $options
+     * @phpstan-assert FilterOptions $options
+     */
+    private static function assertValidFlags(array|int $options): void
     {
         if (is_array($options)
             && array_key_exists('flags', $options)
@@ -265,7 +287,15 @@ final class FilterVarFilter extends AbstractFilter
         ) {
             throw new \InvalidArgumentException('filter_var flags must be an integer');
         }
+    }
 
+    /**
+     * @param array<array-key, mixed>|int $options
+     * @phpstan-assert FilterOptions $options
+     */
+    private static function assertValidOptions(int $filter, array|int $options): void
+    {
+        self::assertValidFlags($options);
         $flags = self::flags($options);
 
         if (self::hasThrowOnFailure($flags)
@@ -282,7 +312,7 @@ final class FilterVarFilter extends AbstractFilter
                 ? ($options['options']['regexp'] ?? null)
                 : null;
 
-            if (!is_string($regexp) || !self::isValidRegexp($regexp)) {
+            if (!is_string($regexp) || !RegexPattern::isValid($regexp)) {
                 throw new \InvalidArgumentException('FILTER_VALIDATE_REGEXP requires a valid regexp option');
             }
         }
@@ -300,6 +330,7 @@ final class FilterVarFilter extends AbstractFilter
         self::assertNativeOptionsSafe($filter, $options);
     }
 
+    /** @param FilterOptions $options */
     private static function assertNativeOptionsSafe(int $filter, array|int $options): void
     {
         $warning = null;
@@ -313,14 +344,8 @@ final class FilterVarFilter extends AbstractFilter
         );
 
         try {
-            $probe = self::nativeOptionProbe($filter);
-
-            if ((self::flags($options) & FILTER_REQUIRE_ARRAY) !== 0) {
-                $probe = [$probe];
-            }
-
             try {
-                filter_var($probe, $filter, $options);
+                self::probeNativeOptions($filter, $options);
             } catch (\Filter\FilterFailedException) {
                 // The options are valid; only the representative probe failed validation.
             } catch (\ValueError|\TypeError $exception) {
@@ -340,9 +365,14 @@ final class FilterVarFilter extends AbstractFilter
         }
     }
 
-    private static function nativeOptionProbe(int $filter): string
+    /**
+     * @param FilterOptions $options
+     * @throws \TypeError|\ValueError For options rejected by the native filter.
+     * @throws \Filter\FilterFailedException When the probe itself fails validation.
+     */
+    private static function probeNativeOptions(int $filter, array|int $options): mixed
     {
-        return match ($filter) {
+        $probe = match ($filter) {
             FILTER_VALIDATE_INT => '0',
             FILTER_VALIDATE_BOOLEAN => 'true',
             FILTER_VALIDATE_FLOAT => '0.0',
@@ -353,8 +383,18 @@ final class FilterVarFilter extends AbstractFilter
             FILTER_VALIDATE_MAC => '00:00:00:00:00:00',
             default => '',
         };
+
+        if ((self::flags($options) & FILTER_REQUIRE_ARRAY) !== 0) {
+            $probe = [$probe];
+        }
+
+        return filter_var($probe, $filter, $options);
     }
 
+    /**
+     * @param FilterOptions $options
+     * @param-out FilterOptions $options
+     */
     private static function replaceNativeDefault(int $filter, array|int &$options): ?object
     {
         if ($filter === FILTER_CALLBACK
@@ -371,6 +411,7 @@ final class FilterVarFilter extends AbstractFilter
         return $sentinel;
     }
 
+    /** @param FilterOptions $options */
     private static function flags(array|int $options): int
     {
         return is_int($options) ? $options : ($options['flags'] ?? 0);
@@ -407,25 +448,5 @@ final class FilterVarFilter extends AbstractFilter
             FILTER_VALIDATE_IP,
             FILTER_VALIDATE_MAC,
         ], true);
-    }
-
-    private static function isValidRegexp(string $regexp): bool
-    {
-        $compileWarning = false;
-        set_error_handler(
-            static function () use (&$compileWarning): bool {
-                $compileWarning = true;
-                return true;
-            },
-            E_WARNING,
-        );
-
-        try {
-            preg_match($regexp, '');
-
-            return !$compileWarning;
-        } finally {
-            restore_error_handler();
-        }
     }
 }

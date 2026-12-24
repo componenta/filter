@@ -9,6 +9,7 @@ namespace Componenta\Filter;
  */
 final class ReflectionImplementingFilter extends AbstractFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly string $interfaceName,
         iterable $iterable = []

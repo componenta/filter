@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\NumericFilterState;
 use Componenta\Filter\Internal\PreparesNumericRange;
 
 /**
@@ -13,6 +14,7 @@ final class RangeFilter extends AbstractFilter
 {
     use PreparesNumericRange;
 
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly int|float|string $min,
         private readonly int|float|string $max,
@@ -56,8 +58,13 @@ final class RangeFilter extends AbstractFilter
         return $this->serializeRange();
     }
 
+    /** @param array<array-key, mixed> $state */
     public function __unserialize(array $state): void
     {
-        $this->restoreRange($state);
+        $this->__construct(
+            NumericFilterState::readBound($state['min'] ?? null),
+            NumericFilterState::readBound($state['max'] ?? null),
+            NumericFilterState::readIterable($state['iterable'] ?? null),
+        );
     }
 }

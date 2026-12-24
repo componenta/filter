@@ -19,25 +19,28 @@ it('accepts equal open endpoints as an empty filter and can make it inclusive', 
         ->and($filter->toArray(true))->toBe([]);
 });
 
-it('restores numeric filters serialized by Filter 3.0.0', function (
+it('rejects records with obsolete property names or a separate comparison value', function (
     string $example,
     string $class,
-    array $expected,
 ): void {
     $fixtures = json_decode(
         file_get_contents(__DIR__ . '/Fixtures/numeric-filter-3.0.0-serialized.json'),
         true,
         flags: JSON_THROW_ON_ERROR,
     );
-    $payload = str_replace('#', "\0", $fixtures[$example]);
-    $filter = unserialize($payload, ['allowed_classes' => [$class]]);
 
-    expect($filter)->toBeInstanceOf($class)
-        ->and($filter->toArray(true))->toBe($expected);
+    $payload = str_replace('#', "\0", $fixtures[$example]);
+
+    expect(fn () => unserialize($payload, ['allowed_classes' => [$class]]))
+        ->toThrow(UnexpectedValueException::class);
 })->with([
-    'one threshold' => ['threshold', GreaterThanFilter::class, ['hi' => '9.5001']],
-    'closed range' => ['range', RangeFilter::class, ['lo' => '9.4', 'eq' => '9.5']],
-    'empty open range' => ['open', BetweenFilter::class, []],
+    'one threshold' => ['threshold', GreaterThanFilter::class],
+    'closed range' => ['range', RangeFilter::class],
+    'empty open range' => ['open', BetweenFilter::class],
+    'rounded threshold' => ['threshold-float', GreaterThanFilter::class],
+    'rounded closed range' => ['range-float', RangeFilter::class],
+    'rounded open range' => ['open-float', BetweenFilter::class],
+    'rounded divisor' => ['multiple-float', MultipleOfFilter::class],
 ]);
 
 it('round trips a filter with a precise float bound and an iterable', function (
@@ -65,52 +68,6 @@ it('round trips a filter with a precise float bound and an iterable', function (
     'range' => [RangeFilter::class, [1.234, 1.235], ['eq', 'hi']],
     'between' => [BetweenFilter::class, [1.233, 1.235, false], ['eq']],
 ]);
-
-it('preserves the comparison and public bound of a previous record serialized at low precision', function (
-    string $example,
-    string $class,
-    string $boundGetter,
-    array $expected,
-): void {
-    $fixtures = json_decode(
-        file_get_contents(__DIR__ . '/Fixtures/numeric-filter-3.0.0-serialized.json'),
-        true,
-        flags: JSON_THROW_ON_ERROR,
-    );
-    $allowed = ['allowed_classes' => [$class]];
-    $legacy = unserialize(str_replace('#', "\0", $fixtures[$example]), $allowed);
-    $reserialized = unserialize(serialize($legacy), $allowed);
-
-    expect($legacy->$boundGetter())->toBe(1.23)
-        ->and($legacy->toArray(true))->toBe($expected)
-        ->and($reserialized->$boundGetter())->toBe(1.23)
-        ->and($reserialized->toArray(true))->toBe($expected);
-})->with([
-    'one threshold' => ['threshold-float', GreaterThanFilter::class, 'getThreshold', ['hi' => '1.235', 'end' => '1.236']],
-    'closed range' => ['range-float', RangeFilter::class, 'getMin', ['eq' => '1.234', 'hi' => '1.235']],
-    'open range' => ['open-float', BetweenFilter::class, 'getMin', ['eq' => '1.234', 'hi' => '1.235']],
-]);
-
-it('restores a multiple-of filter from the legacy serialized divisor cache', function (): void {
-    $fixtures = json_decode(
-        file_get_contents(__DIR__ . '/Fixtures/numeric-filter-3.0.0-serialized.json'),
-        true,
-        flags: JSON_THROW_ON_ERROR,
-    );
-    $allowed = ['allowed_classes' => [MultipleOfFilter::class]];
-    $legacy = unserialize(str_replace('#', "\0", $fixtures['multiple-float']), $allowed);
-    $reserialized = unserialize(serialize($legacy), $allowed);
-    $expected = ['exact' => '2.468', 'zero' => '0'];
-
-    expect($legacy)->toBeInstanceOf(MultipleOfFilter::class)
-        ->and($legacy->getDivisor())->toBe(1.23)
-        ->and($legacy->toArray(true))->toBe($expected)
-        ->and($legacy->accept(2.4680000000000004))->toBeFalse()
-        ->and($reserialized->getDivisor())->toBe(1.23)
-        ->and($reserialized->toArray(true))->toBe($expected)
-        ->and($reserialized->accept(2.4680000000000004))->toBeFalse()
-        ->and((new MultipleOfFilter(1.234))->accept(2.4680000000000004))->toBeTrue();
-});
 
 it('round trips a multiple-of filter with a precise float divisor and iterable', function (): void {
     $filter = new MultipleOfFilter(1.234, ['exact' => '2.468', 'fraction' => '2.46', 'zero' => '0']);
@@ -150,62 +107,14 @@ it('rejects malformed serialized multiple-of configuration through the PHP resto
     'short float bits' => [['iterable' => [], 'divisor' => ['float' => '3ff000000000000']], UnexpectedValueException::class],
     'long float bits' => [['iterable' => [], 'divisor' => ['float' => '3ff00000000000000']], UnexpectedValueException::class],
     'invalid hexadecimal bits' => [['iterable' => [], 'divisor' => ['float' => '3ff000000000000z']], UnexpectedValueException::class],
+    'untagged float' => [['iterable' => [], 'divisor' => 1.25], UnexpectedValueException::class],
+    'conflicting divisor' => [['iterable' => [], 'divisor' => [
+        'float' => '0000000000000000', 'comparison' => '3ff0000000000000',
+    ]], UnexpectedValueException::class],
     'invalid comparison bits' => [['iterable' => [], 'divisor' => ['float' => '3ff0000000000000', 'comparison' => 'bad']], UnexpectedValueException::class],
     'zero divisor' => [['iterable' => [], 'divisor' => 0], InvalidArgumentException::class],
     'infinite divisor' => [['iterable' => [], 'divisor' => ['float' => '7ff0000000000000']], InvalidArgumentException::class],
 ]);
-
-/** Restore a synthetic legacy threshold payload, not a fixture claimed to be generated by a release. */
-function restoreLegacyThreshold(float $bound, mixed $normalized): GreaterThanFilter
-{
-    $class = GreaterThanFilter::class;
-    $state = [
-        "\0*\0iterable" => [],
-        "\0$class\0threshold" => $bound,
-        "\0$class\0normalizedThreshold" => $normalized,
-    ];
-    $serialized = serialize($state);
-    $entries = substr($serialized, strpos($serialized, '{') + 1, -1);
-
-    return unserialize(
-        sprintf('O:%d:"%s":%d:{%s}', strlen($class), $class, count($state), $entries),
-        ['allowed_classes' => [$class]],
-    );
-}
-
-it('restores a signed or scaled legacy decimal threshold and retains its exact comparison after reserialization', function (
-    float $bound,
-    array $normalized,
-    string $below,
-    string $equal,
-    string $above,
-): void {
-    $filter = restoreLegacyThreshold($bound, $normalized);
-    $copy = unserialize(serialize($filter), ['allowed_classes' => [GreaterThanFilter::class]]);
-
-    foreach ([$filter, $copy] as $restored) {
-        expect($restored->getThreshold())->toBe($bound)
-            ->and($restored->accept($below))->toBeFalse()
-            ->and($restored->accept($equal))->toBeFalse()
-            ->and($restored->accept($above))->toBeTrue();
-    }
-})->with([
-    'negative sign and negative scale' => [-1.23, [-1, '1234', [1, '1'], [-1, '3']], '-1.235', '-1.234', '-1.233'],
-    'positive scale' => [1.23e20, [1, '1234', [1, '21'], [1, '17']], '123399999999999999999', '123400000000000000000', '123400000000000000001'],
-]);
-
-it('rejects malformed comparison data in a serialized legacy threshold', function (mixed $normalized): void {
-    expect(fn () => restoreLegacyThreshold(1.23, $normalized))->toThrow(UnexpectedValueException::class);
-})->with([
-    'not an array' => ['invalid'],
-    'invalid sign type' => [['1', '1234', [1, '1'], [-1, '3']]],
-    'invalid coefficient type' => [[1, 1234, [1, '1'], [-1, '3']]],
-    'invalid coefficient digits' => [[1, '12x4', [1, '1'], [-1, '3']]],
-    'invalid scale sign' => [[1, '1234', [1, '1'], ['-1', '3']]],
-    'invalid scale type' => [[1, '1234', [1, '1'], [-1, 3]]],
-    'invalid scale digits' => [[1, '1234', [1, '1'], [-1, 'x']]],
-]);
-
 
 it('round trips exact native and decimal-string filter configuration without narrowing', function (
     string $class,
@@ -241,11 +150,3 @@ it('round trips exact native and decimal-string filter configuration without nar
         ['multiple' => '0.0000000000000000006', 'fraction' => '0.0000000000000000007'],
         ['multiple' => '0.0000000000000000006'], ['getDivisor' => '0.0000000000000000003']],
 ]);
-
-it('restores a legacy native threshold without a cached comparison', function (): void {
-    $restored = restoreLegacyThreshold(1.25, null);
-    expect($restored->getThreshold())->toBe(1.25)
-        ->and($restored->accept(1.24))->toBeFalse()
-        ->and($restored->accept(1.25))->toBeFalse()
-        ->and($restored->accept(1.26))->toBeTrue();
-});

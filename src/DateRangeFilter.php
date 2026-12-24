@@ -19,6 +19,7 @@ final class DateRangeFilter extends AbstractFilter
     private readonly \DateTimeImmutable $maxDate;
     private readonly \DateTimeZone $timezone;
 
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         \DateTimeInterface|string $minDate,
         \DateTimeInterface|string $maxDate,
@@ -43,7 +44,7 @@ final class DateRangeFilter extends AbstractFilter
             throw new \InvalidArgumentException('Invalid absolute maximum date');
         }
 
-        if (self::compareInstants($min, $max) > 0) {
+        if ($min > $max) {
             throw new \InvalidArgumentException('Minimum date must not be after maximum date');
         }
 
@@ -52,6 +53,7 @@ final class DateRangeFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param iterable<mixed, mixed> $iterable */
     public static function fromTimestamps(
         int $minTimestamp,
         int $maxTimestamp,
@@ -104,9 +106,7 @@ final class DateRangeFilter extends AbstractFilter
 
         $date = self::parseAbsoluteDate($value, $this->timezone);
 
-        return $date !== null
-            && self::compareInstants($date, $this->minDate) >= 0
-            && self::compareInstants($date, $this->maxDate) <= 0;
+        return $date !== null && $date >= $this->minDate && $date <= $this->maxDate;
     }
 
     private static function parseAbsoluteDate(
@@ -255,13 +255,26 @@ final class DateRangeFilter extends AbstractFilter
         array $matches,
         \DateTimeZone $timezone,
     ): bool {
-        $time = $matches['time'] ?? '00:00:00';
-        $transitions = $timezone->getTransitions(
-            $date->getTimestamp() - 172800,
-            $date->getTimestamp() + 172800,
-        );
+        if ($timezone->getLocation() === false || $timezone->getName() === 'UTC') {
+            return false;
+        }
 
-        if ($transitions === false || count($transitions) < 2) {
+        // Named zones need a complete transition window. An explicit offset
+        // still identifies the instant when that window is outside PHP int.
+        try {
+            $timestamp = $date->getTimestamp();
+        } catch (\DateRangeError) {
+            return true;
+        }
+
+        if ($timestamp < PHP_INT_MIN + 172800 || $timestamp > PHP_INT_MAX - 172800) {
+            return true;
+        }
+
+        $time = $matches['time'] ?? '00:00:00';
+        $transitions = $timezone->getTransitions($timestamp - 172800, $timestamp + 172800);
+
+        if (count($transitions) < 2) {
             return false;
         }
 
@@ -295,19 +308,5 @@ final class DateRangeFilter extends AbstractFilter
         }
 
         return false;
-    }
-
-    /** @return -1|0|1 */
-    private static function compareInstants(
-        \DateTimeInterface $left,
-        \DateTimeInterface $right,
-    ): int {
-        $timestampComparison = $left->getTimestamp() <=> $right->getTimestamp();
-
-        if ($timestampComparison !== 0) {
-            return $timestampComparison;
-        }
-
-        return (int) $left->format('u') <=> (int) $right->format('u');
     }
 }

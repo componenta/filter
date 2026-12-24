@@ -9,6 +9,7 @@ namespace Componenta\Filter;
  */
 final class ReflectionAttributeFilter extends AbstractFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly string $attributeName,
         iterable $iterable = []

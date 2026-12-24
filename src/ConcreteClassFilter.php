@@ -9,6 +9,7 @@ namespace Componenta\Filter;
  */
 final class ConcreteClassFilter extends AbstractFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly string $className,
         iterable $iterable = []

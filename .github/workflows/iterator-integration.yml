@@ -40,7 +40,7 @@ jobs:
         run: bash .github/scripts/use-number-candidate.sh
 
       - name: Install with released Iterator 2
-        run: composer update --no-interaction --prefer-dist --with=componenta/iterator:^2.0
+        run: composer update --no-interaction --prefer-dist --with=componenta/iterator:^3.0
       - name: Verify installed Number candidate
         if: steps.number.outcome == 'success'
         run: bash .github/scripts/use-number-candidate.sh --verify-installed

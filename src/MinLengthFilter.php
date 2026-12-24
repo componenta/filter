@@ -9,6 +9,7 @@ namespace Componenta\Filter;
  */
 final class MinLengthFilter extends AbstractFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly int $minLength,
         iterable $iterable = []

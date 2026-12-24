@@ -17,6 +17,7 @@ final class ArrayValueComparator
      * Keep the original comparison order for any heterogeneous list that
      * includes such values or values requiring strict identity comparison.
      *
+     * @param array<array-key, mixed> $values
      * @return array<string, true>|null
      */
     public static function prepareScalarIndex(array $values): ?array
@@ -34,6 +35,10 @@ final class ArrayValueComparator
         return $index;
     }
 
+    /**
+     * @param array<array-key, mixed> $values
+     * @param array<string, true>|null $index
+     */
     public static function contains(array $values, mixed $needle, ?array $index = null): bool
     {
         $needleString = self::comparisonString($needle);
@@ -53,13 +58,8 @@ final class ArrayValueComparator
                 continue;
             }
 
-            try {
-                if ($needle === $candidate) {
-                    return true;
-                }
-            } catch (\Error) {
-                // Recursive arrays cannot be compared strictly without an Error.
-                // Treat them as non-equal rather than failing the filter operation.
+            if (ValueComparator::equals($needle, $candidate)) {
+                return true;
             }
         }
 

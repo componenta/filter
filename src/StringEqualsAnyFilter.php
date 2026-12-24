@@ -13,8 +13,13 @@ final class StringEqualsAnyFilter extends AbstractFilter
 {
     use MatchesStringList;
 
+    /** @var array<array-key, string> */
     private readonly array $allowed;
 
+    /**
+     * @param array<array-key, string> $allowed
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $allowed,
         private readonly bool $caseSensitive = true,
@@ -24,6 +29,7 @@ final class StringEqualsAnyFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, string> $allowed */
     public function withAllowed(array $allowed): static
     {
         return new self($allowed, $this->caseSensitive, $this->iterable);
@@ -34,6 +40,7 @@ final class StringEqualsAnyFilter extends AbstractFilter
         return new self($this->allowed, $caseSensitive, $this->iterable);
     }
 
+    /** @return array<array-key, string> */
     public function getAllowed(): array
     {
         return $this->allowed;

@@ -9,8 +9,13 @@ namespace Componenta\Filter;
  */
 final class NotEqualsAnyFilter extends AbstractFilter
 {
+    /** @var array<array-key, mixed> */
     private readonly array $expected;
 
+    /**
+     * @param array<array-key, mixed> $expected
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $expected,
         private readonly bool $strict = true,
@@ -20,6 +25,7 @@ final class NotEqualsAnyFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, mixed> $expected */
     public function withExpected(array $expected): static
     {
         return new self($expected, $this->strict, $this->iterable);
@@ -30,6 +36,7 @@ final class NotEqualsAnyFilter extends AbstractFilter
         return new self($this->expected, $strict, $this->iterable);
     }
 
+    /** @return array<array-key, mixed> */
     public function getExpected(): array
     {
         return $this->expected;

@@ -4,6 +4,21 @@ declare(strict_types=1);
 
 use Componenta\Filter\DateRangeFilter;
 
+it('compares instants outside the signed 32-bit timestamp range without narrowing', function (): void {
+    $range = new DateRangeFilter(
+        '1900-01-01T00:00:00.000001Z',
+        '2050-01-01T00:00:00.000001Z',
+        timezone: new DateTimeZone('UTC'),
+    );
+
+    expect($range->accept('1900-01-01'))->toBeFalse()
+        ->and($range->accept(new DateTimeImmutable('1900-01-01T00:00:00.000001Z')))->toBeTrue()
+        ->and($range->accept('2038-01-19 03:14:07'))->toBeTrue()
+        ->and($range->accept('2050-01-01 00:00:00.000001'))->toBeTrue()
+        ->and($range->accept('2050-01-01T00:00:00.000002Z'))->toBeFalse()
+        ->and($range->withTimezone(new DateTimeZone('+02:00'))->accept('2050-01-01 02:00:00.000001'))->toBeTrue();
+});
+
 it('preserves exact timestamps across an ambiguous DST hour', function (): void {
     $previousTimezone = date_default_timezone_get();
     date_default_timezone_set('Europe/Copenhagen');

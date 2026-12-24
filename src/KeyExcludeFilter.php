@@ -9,10 +9,15 @@ namespace Componenta\Filter;
  */
 final class KeyExcludeFilter extends AbstractFilter
 {
+    /** @var array<array-key, int|string|null> */
     private readonly array $excludedKeys;
     /** @var array<string, true> */
     private readonly array $index;
 
+    /**
+     * @param array<array-key, int|string|null> $excludedKeys
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $excludedKeys,
         iterable $iterable = []
@@ -28,11 +33,13 @@ final class KeyExcludeFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, int|string|null> $excludedKeys */
     public function withExcludedKeys(array $excludedKeys): static
     {
         return new self($excludedKeys, $this->iterable);
     }
 
+    /** @return array<array-key, int|string|null> */
     public function getExcludedKeys(): array
     {
         return $this->excludedKeys;

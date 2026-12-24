@@ -9,9 +9,15 @@ namespace Componenta\Filter;
  */
 final class ArrayDiffFilter extends AbstractFilter
 {
+    /** @var array<array-key, mixed> */
     private readonly array $excluded;
+    /** @var array<string, true>|null */
     private readonly ?array $scalarIndex;
 
+    /**
+     * @param array<array-key, mixed> $excluded
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $excluded,
         iterable $iterable = []
@@ -21,11 +27,13 @@ final class ArrayDiffFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, mixed> $excluded */
     public function withExcluded(array $excluded): static
     {
         return new self($excluded, $this->iterable);
     }
 
+    /** @return array<array-key, mixed> */
     public function getExcluded(): array
     {
         return $this->excluded;

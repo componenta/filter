@@ -65,7 +65,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          revision=0ad9b1ace20fb96bf879f82580d9a18113133a5e
+          revision=ad5efe4e879f78a5c61d2583baa126e2520709cf
           git fetch --no-tags --depth=1 origin "$revision"
           git worktree add --detach "$RUNNER_TEMP/filter-legacy" "$revision"
           test "$(git -C "$RUNNER_TEMP/filter-legacy" rev-parse HEAD)" = "$revision"

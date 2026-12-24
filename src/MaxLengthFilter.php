@@ -9,6 +9,7 @@ namespace Componenta\Filter;
  */
 final class MaxLengthFilter extends AbstractFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly int $maxLength,
         iterable $iterable = []

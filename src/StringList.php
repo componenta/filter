@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
-/** @internal */
+/** Validates string options and copies their values while preserving array keys. */
 final class StringList
 {
     private function __construct()
     {
     }
 
+    /**
+     * @param array<array-key, mixed> $values
+     * @return array<array-key, string>
+     */
     public static function normalize(array $values, string $argument): array
     {
         $normalized = [];
