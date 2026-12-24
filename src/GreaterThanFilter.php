@@ -13,6 +13,7 @@ final class GreaterThanFilter extends AbstractFilter
 {
     use PreparesDecimalThreshold;
 
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly int|float|string $threshold,
         iterable $iterable = []

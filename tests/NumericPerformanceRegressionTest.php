@@ -37,11 +37,12 @@ it('checks huge exact multiples without pathological factorization time', functi
 
     expect(strlen($number))->toBe(6_021);
 
+    $previousLimit = (int) ini_get('max_execution_time');
     set_time_limit(1);
 
     try {
         expect((new MultipleOfFilter(2))->accept($number))->toBeTrue();
     } finally {
-        set_time_limit(0);
+        set_time_limit($previousLimit);
     }
 })->group('performance');

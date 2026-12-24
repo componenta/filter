@@ -9,8 +9,13 @@ namespace Componenta\Filter;
  */
 final class InstanceofAnyFilter extends AbstractFilter
 {
+    /** @var array<array-key, string> */
     private readonly array $classNames;
 
+    /**
+     * @param array<array-key, string> $classNames
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $classNames,
         iterable $iterable = []
@@ -19,11 +24,13 @@ final class InstanceofAnyFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, string> $classNames */
     public function withClassNames(array $classNames): static
     {
         return new self($classNames, $this->iterable);
     }
 
+    /** @return array<array-key, string> */
     public function getClassNames(): array
     {
         return $this->classNames;

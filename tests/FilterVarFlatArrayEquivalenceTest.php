@@ -117,6 +117,22 @@ it('preserves nested depth-first evaluation and rejects cycles without changing 
         ->and($events)->toBe(['a', '1', '2', 'bad', '1', '2', 'z'])
         ->and($leaf)->toBe('2');
 
+    // Both enclosing arrays have unvisited siblings after the inner
+    // subtree. The callback's observable order must remain depth-first.
+    $events = [];
+    expect($filter->accept(['a', ['b', ['c'], 'd'], 'e']))->toBeTrue()
+        ->and($events)->toBe(['a', 'b', 'c', 'd', 'e']);
+
+    // Reusing an acyclic subtree containing another shared reference
+    // must not turn its second occurrence into a false cycle.
+    $events = [];
+    $child = [&$leaf];
+    $parent = ['1', &$child, '3'];
+    $input = [&$parent, &$parent, '4'];
+    expect($filter->accept($input))->toBeTrue()
+        ->and($events)->toBe(['1', '2', '3', '1', '2', '3', '4'])
+        ->and($leaf)->toBe('2');
+
     $cycle = [];
     $cycle['self'] = &$cycle;
     expect($filter->accept([$cycle]))->toBeFalse();

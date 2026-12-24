@@ -52,8 +52,18 @@ it('preserves the first initialization failure even if releasing the source thro
         }
     });
 
-    expect(fn() => $filter->toArray())->toThrow(RuntimeException::class, 'Opening failed')
-        ->and(fn() => $filter->toArray())->toThrow(RuntimeException::class, 'Opening failed');
+    // The original exception object must survive both the cleanup failure
+    // and later traversal attempts, not just its class and message.
+    for ($i = 0; $i < 2; ++$i) {
+        $observed = null;
+        try {
+            $filter->toArray();
+        } catch (Throwable $exception) {
+            $observed = $exception;
+        }
+
+        expect($observed)->toBe($failure);
+    }
 });
 
 it('replays a failure while releasing a successfully opened aggregate', function (): void {

@@ -9,11 +9,12 @@ namespace Componenta\Filter;
  */
 final class CallbackFilter extends AbstractFilter
 {
-    /** @var callable(mixed, string|int|null): bool */
+    /** @var \Closure(mixed, string|int|null): bool */
     private readonly \Closure $callback;
 
     /**
      * @param callable(mixed, string|int|null): bool $callback
+     * @param iterable<mixed, mixed> $iterable
      */
     public function __construct(
         callable $callback,

@@ -77,3 +77,17 @@ it('captures native timezone data without retaining caller-defined timezone beha
         ->and($filter->accept('2026-10-25 02:30:00'))->toBeFalse()
         ->and($filter->accept('2026-10-25 03:30:00'))->toBeTrue();
 });
+
+
+it('captures independent bounds from mutable DateTime objects, including fractional seconds', function (): void {
+    $minimum = new DateTime('2026-06-01T12:00:00.100001Z');
+    $maximum = new DateTime('2026-06-01T12:00:00.200002Z');
+    $filter = new DateRangeFilter($minimum, $maximum);
+    $minimum->modify('+1 day');
+    $maximum->modify('-1 day');
+
+    expect($filter->accept('2026-06-01T12:00:00.100000Z'))->toBeFalse()
+        ->and($filter->accept('2026-06-01T12:00:00.100001Z'))->toBeTrue()
+        ->and($filter->accept('2026-06-01T12:00:00.200002Z'))->toBeTrue()
+        ->and($filter->accept('2026-06-01T12:00:00.200003Z'))->toBeFalse();
+});

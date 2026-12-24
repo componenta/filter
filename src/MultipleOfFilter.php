@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\NumericFilterState;
+use Componenta\Number\Divisor;
+use Componenta\Number\Exception\InvalidNumberException;
+use Componenta\Number\NumericEncoding;
+
 /**
  * Accepts elements whose numeric value is a multiple of the divisor.
  *
@@ -13,20 +18,14 @@ namespace Componenta\Filter;
  */
 final class MultipleOfFilter extends AbstractFilter
 {
-    private readonly array $normalizedDivisor;
-    private ?array $preparedDivisor = null;
+    private readonly Divisor $comparison;
 
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly int|float|string $divisor,
         iterable $iterable = []
     ) {
-        $normalized = NumericValueComparator::normalize($divisor);
-
-        if ($normalized === null || $normalized[0] === 0) {
-            throw new \InvalidArgumentException('Divisor must be a valid non-zero numeric value');
-        }
-
-        $this->normalizedDivisor = $normalized;
+        $this->comparison = self::prepareDivisor($divisor);
         parent::__construct($iterable);
     }
 
@@ -42,78 +41,38 @@ final class MultipleOfFilter extends AbstractFilter
 
     public function accept(mixed $value, string|int|null $key = null): bool
     {
+        // Native integer remainder is exact and avoids dispatch on the hot path.
         if (is_int($value) && is_int($this->divisor)) {
             return $value % $this->divisor === 0;
         }
 
-        $normalized = NumericValueComparator::normalize($value);
-
-        if ($normalized === null) {
-            return false;
-        }
-
-        if ($normalized[0] === 0) {
-            return true;
-        }
-
-        // Equal magnitudes have an exact quotient of 1 or -1.
-        if ($normalized[2] === $this->normalizedDivisor[2]
-            && rtrim($normalized[1], '0') === rtrim($this->normalizedDivisor[1], '0')
-        ) {
-            return true;
-        }
-
-        $this->preparedDivisor ??= NumericValueComparator::prepareDivisor($this->normalizedDivisor);
-        $exact = NumericValueComparator::isMultipleOfPrepared($normalized, $this->preparedDivisor);
-
-        if ($exact || !is_float($value)) {
-            return $exact;
-        }
-
-        return $this->acceptFloat($value);
+        return $this->comparison->matchesApproximately($value, useRoundedQuotient: true);
     }
 
-    private function acceptFloat(float $value): bool
+    public function __serialize(): array
     {
-        $divisor = (float) $this->divisor;
+        return [
+            'divisor' => NumericEncoding::encode($this->divisor),
+            'iterable' => $this->iterable,
+        ];
+    }
 
-        if (!is_finite($divisor) || $divisor == 0.0) {
-            return false;
+    /** @param array<array-key, mixed> $state */
+    public function __unserialize(array $state): void
+    {
+        $this->__construct(
+            NumericFilterState::readBound($state['divisor'] ?? null),
+            NumericFilterState::readIterable($state['iterable'] ?? null),
+        );
+    }
+
+    private static function prepareDivisor(int|float|string $divisor): Divisor
+    {
+        try {
+            // Filter's established contract has no automatic numeric-string size limit.
+            return new Divisor($divisor, maxInputLength: null);
+        } catch (InvalidNumberException) {
+            throw new \InvalidArgumentException('Divisor must be a valid non-zero numeric value');
         }
-
-        // The tolerance compensates for rounding in the tested float, not
-        // for loss of precision when converting an exact configured divisor.
-        $normalizedFloatDivisor = NumericValueComparator::normalize($divisor);
-
-        if ($normalizedFloatDivisor === null
-            || NumericValueComparator::compareNormalized($normalizedFloatDivisor, $this->normalizedDivisor) !== 0
-        ) {
-            return false;
-        }
-
-        $quotient = $value / $divisor;
-
-        if (!is_finite($quotient)) {
-            return false;
-        }
-
-        if (abs($quotient) > 9_007_199_254_740_992.0) {
-            return false;
-        }
-
-        $nearestInteger = round($quotient);
-
-        if ($nearestInteger == 0.0) {
-            return false;
-        }
-
-        if (($nearestInteger * $divisor) === $value) {
-            return true;
-        }
-
-        $scaledTolerance = PHP_FLOAT_EPSILON * max(1.0, abs($quotient)) * 8;
-        $tolerance = min(1.0e-9, $scaledTolerance);
-
-        return abs($quotient - $nearestInteger) <= $tolerance;
     }
 }

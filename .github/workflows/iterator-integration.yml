@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/iterator-integration.yml'
+      - '.github/scripts/use-number-candidate.sh'
       - 'src/MergingFilter.php'
       - 'src/ReplayableSource.php'
       - 'tests/IteratorAggregateLimitBoundaryTest.php'
@@ -11,6 +12,8 @@ on:
       - 'tests/MergingFilterReplayLifecycleTest.php'
       - 'tests/MergingFilterLazySourceTest.php'
       - 'composer.json'
+      - 'composer.lock'
+      - 'phpunit.xml.dist'
   workflow_dispatch:
 
 jobs:
@@ -30,8 +33,17 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
           tools: composer:v2
+      - name: Select pinned Number candidate on unification branches
+        id: number
+        if: >-
+          github.ref == 'refs/heads/dev'
+        run: bash .github/scripts/use-number-candidate.sh
+
       - name: Install with released Iterator 2
-        run: composer update --no-interaction --prefer-dist --with=componenta/iterator:^2.0
+        run: composer update --no-interaction --prefer-dist --with=componenta/iterator:^3.0
+      - name: Verify installed Number candidate
+        if: steps.number.outcome == 'success'
+        run: bash .github/scripts/use-number-candidate.sh --verify-installed
       - run: composer show componenta/iterator
       - run: composer test
       - run: ./vendor/bin/pest --order-by=random --random-order-seed=20260912

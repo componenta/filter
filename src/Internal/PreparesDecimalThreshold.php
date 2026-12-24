@@ -6,13 +6,13 @@ namespace Componenta\Filter\Internal;
 
 use Componenta\Number\DecimalThreshold;
 use Componenta\Number\Exception\InvalidNumberException;
+use Componenta\Number\NumericEncoding;
 use InvalidArgumentException;
 
 /** @internal */
 trait PreparesDecimalThreshold
 {
     private readonly DecimalThreshold $comparison;
-    private ?float $restoredThresholdComparison = null;
 
     private static function prepareThreshold(int|float|string $threshold): DecimalThreshold
     {
@@ -23,20 +23,21 @@ trait PreparesDecimalThreshold
         }
     }
 
+    /** @return array{threshold: int|string|array{float: string}, iterable: iterable<mixed, mixed>} */
     public function __serialize(): array
     {
         return [
-            'threshold' => NumericFilterState::encodeBound($this->threshold, $this->restoredThresholdComparison),
+            'threshold' => NumericEncoding::encode($this->threshold),
             'iterable' => $this->iterable,
         ];
     }
 
+    /** @param array<array-key, mixed> $state */
     public function __unserialize(array $state): void
     {
-        $iterable = NumericFilterState::readIterable($state);
-        [$this->threshold, $this->restoredThresholdComparison] =
-            NumericFilterState::readBound($state, self::class, 'threshold');
-        $this->comparison = self::prepareThreshold($this->restoredThresholdComparison ?? $this->threshold);
-        parent::__construct($iterable);
+        $this->__construct(
+            NumericFilterState::readBound($state['threshold'] ?? null),
+            NumericFilterState::readIterable($state['iterable'] ?? null),
+        );
     }
 }

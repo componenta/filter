@@ -27,7 +27,12 @@ it('handles an extreme advertised count without overflowing or losing the decima
 
         public function getIterator(): Traversable
         {
-            foreach (range(1, 20) as $value) {
+            // A guarded lazy sequence: fail on unexpected reads rather than
+            // presenting a misleading early end of the declared-size source.
+            for ($value = 1; ; ++$value) {
+                if ($value > 9) {
+                    throw new LogicException('Filter consumed more than the largest requested prefix');
+                }
                 $this->visited++;
                 yield $value;
             }

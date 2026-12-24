@@ -73,11 +73,23 @@ it('rejects input cycles without changing referenced leaves and permits deeply n
 it('retains native scalar and array shape flag precedence', function (int $flags): void {
     $filter = new FilterVarFilter(FILTER_VALIDATE_INT, $flags);
 
-    foreach (['42', 'bad', [], [1, ['2']], [1, ['bad']], null] as $value) {
+    // Independently traverse the native result at any depth; a single
+    // invalid leaf is a failure even inside several nested arrays.
+    $allAccepted = static function (mixed $result) use (&$allAccepted): bool {
+        if (!is_array($result)) {
+            return $result !== false;
+        }
+        foreach ($result as $leaf) {
+            if (!$allAccepted($leaf)) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+    foreach (['42', 'bad', [], [1, ['2']], [1, ['bad']], [1, [['2']]], [1, [['bad']]], null] as $value) {
         $native = filter_var($value, FILTER_VALIDATE_INT, $flags);
-        $expected = is_array($native)
-            ? !in_array(false, array_merge(...array_map(static fn(mixed $item): array => is_array($item) ? $item : [$item], $native)), true)
-            : $native !== false;
+        $expected = $allAccepted($native);
 
         expect($filter->accept($value))->toBe($expected, 'flags: ' . $flags);
     }

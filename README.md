@@ -13,7 +13,8 @@ composer require componenta/filter
 - PHP 8.4+
 - PHP extensions `ctype` and `filter`
 - `componenta/arrayable`
-- `componenta/iterator` ^1.1.3 (reentrant replay and interrupted source-read safety)
+- `componenta/iterator` ^2.0 (reentrant replay and interrupted source-read safety)
+- `componenta/number` ^1.2
 
 ## Contracts
 
@@ -37,6 +38,8 @@ $filter->toArray();       // ['one', 'three']
 ```
 
 String-oriented predicates accept only `string` and `Stringable` values. Scalars such as integers and booleans are not silently cast to strings. Length predicates count bytes (not Unicode code points or grapheme clusters); case-insensitive string and extension predicates use ASCII case folding. Calling a Stringable object's conversion may execute user code.
+
+`StringList::normalize($values, $argument)` validates that every entry is a string and copies the values while preserving keys. It throws `InvalidArgumentException` with the argument name and the offending key. Class Finder uses the same check for configured names.
 
 ## Pure Predicates and Composition
 
@@ -92,7 +95,13 @@ By default `toArray()` returns a list. With `preserveKeys: true`, later duplicat
 
 `NumericFilter`, `BetweenFilter`, `RangeFilter`, `GreaterThan*`, `LessThan*`, `MultipleOfFilter`, and the parity filters do not collapse numeric strings to `float` unnecessarily.
 
-Large integers, long decimal strings, and scientific notation can therefore be compared without the `2^53` precision loss of IEEE-754 conversion. `NAN` and infinite values are rejected by value-oriented numeric predicates. For comparisons and exact divisibility, finite float inputs are interpreted through their shortest round-trip decimal representation, rather than as exact binary fractions; parity of float inputs uses the actual floating-point integer value. Decimal conversion also works when `serialize_precision` cannot be changed or when the INI access functions are disabled. `MultipleOfFilter` uses a bounded tolerance only when the tested value itself is a float and conversion of the configured divisor to a float retains its normalized decimal value. Numeric strings allow PHP numeric whitespace (space, tab, LF, CR, vertical tab and form feed); null bytes are rejected, including at boundaries. There is no automatic application-level limit on numeric-string size.
+Large integers, long decimal strings, and scientific notation can therefore be compared without the `2^53` precision loss of IEEE-754 conversion. `NAN` and infinite values are rejected by value-oriented numeric predicates. For comparisons and exact divisibility, finite float inputs are interpreted through their shortest round-trip decimal representation, rather than as exact binary fractions; parity of float inputs uses the actual floating-point integer value. Decimal conversion also works when `serialize_precision` cannot be changed or when the INI access functions are disabled. `MultipleOfFilter` uses a bounded tolerance only when the tested value itself is a float and conversion of the configured divisor to a float retains its normalized decimal value. Numeric strings allow PHP numeric whitespace (space, tab, LF, CR, vertical tab and form feed); null bytes are rejected, including at boundaries. There is no automatic application-level limit on numeric-string size. The approximate float path intentionally preserves native PHP rounded-quotient and product-reconstruction behavior. A fractional represented quotient can round to an integer, especially near 2^53. Use Componenta Number's strict `Divisor::matches()` or strict `matchesApproximately()` when that distinction matters.
+
+### Stored numeric filters
+
+Thresholds, range bounds and divisors use the same lossless scalar encoding as Componenta Number. Restoring a filter validates the same value that the getter returns. The bound is independent of `serialize_precision`. Values in the attached iterable still follow PHP's normal serialization rules.
+
+Before upgrading, keep a backup and rebuild older filters from their original configuration and source. Verify the selected keys and values before replacing saved records. Records with private property names, untagged float bounds or a second comparison value are rejected with `UnexpectedValueException`. A rounded getter alone cannot recover the original threshold.
 
 ## Date Ranges
 
@@ -105,6 +114,8 @@ $range = new DateRangeFilter(
     timezone: new DateTimeZone('Europe/Copenhagen'),
 );
 ```
+
+On 32-bit PHP, UTC, fixed offsets and explicit instants can be compared outside the native Unix timestamp range. For local times in named zones the two-day transition window on either side must fit a PHP integer. Supply an explicit offset when that window is unavailable. Timestamp getters throw `DateRangeError` if the instant cannot fit a PHP integer.
 
 ## Recursive Filtering
 
@@ -148,4 +159,4 @@ composer test
 composer benchmark
 ```
 
-CI validates Composer metadata, lints PHP sources, tests and benchmarks, and runs Pest on PHP 8.4 and 8.5 in normal, seeded random and reverse order. PHPBench subjects are smoke-tested on PHP 8.4. The Benchmarks workflow runs full samples on both versions when benchmark definitions, audited implementations, or dependency constraints change, or on manual dispatch. It uses the same benchmark definitions and locked dependencies for the candidate and a configurable baseline (the default branch by default). Compare like-for-like environments, dependency versions, input sizes, warm and cold paths; smoke runs are not performance evidence. The mutation-audit workflow checks test sensitivity and can be run manually; it also runs when its workflow definition, dependencies, or selected high-risk regression tests change. The Iterator Integration workflow runs Pest against the pinned source revision intended for the minimum supported componenta/iterator release (1.1.3), or a manually selected compatible revision, without changing the published dependency constraints.
+CI validates Composer metadata, lints PHP sources, tests and benchmarks, and runs Pest on PHP 8.4 and 8.5 in normal, seeded random and reverse order. PHPBench subjects are smoke-tested on PHP 8.4. The Benchmarks workflow runs full samples on both versions when benchmark definitions, source files, the Number candidate pin, or dependency constraints change, or on manual dispatch. It uses the same benchmark definitions and locked dependencies for the candidate and a configurable baseline (the default branch by default). Compare like-for-like environments, dependency versions, input sizes, warm and cold paths; smoke runs are not performance evidence. The mutation-audit workflow checks test sensitivity and can be run manually; it also runs when its workflow definition, source files, tests, configuration or dependencies (including the Number candidate pin) change. The Iterator Integration workflow runs Pest on both PHP versions against released Iterator 2.x and reruns when the Number candidate pin changes. The alternative ^1.1.3 constraint is not yet verified against a published 1.x release: no matching stable 1.x version is currently available. The dependency constraints remain unchanged.

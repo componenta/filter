@@ -21,6 +21,7 @@ final class RandomFilter extends AbstractFilter
 {
     private readonly Randomizer $randomizer;
 
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly float $probability = 0.5,
         iterable $iterable = [],

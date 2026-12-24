@@ -11,12 +11,13 @@ it('checks huge coprime exact divisors without quadratic decimal long division',
     $exactDivisor = str_repeat('9', $digits);
     $exactValue = str_repeat('9', $digits * 2);
 
+    $previousLimit = (int) ini_get('max_execution_time');
     set_time_limit(1);
 
     try {
         expect((new MultipleOfFilter($nonMultipleDivisor))->accept($nonMultipleValue))->toBeFalse()
             ->and((new MultipleOfFilter($exactDivisor))->accept($exactValue))->toBeTrue();
     } finally {
-        set_time_limit(0);
+        set_time_limit($previousLimit);
     }
 })->group('performance');

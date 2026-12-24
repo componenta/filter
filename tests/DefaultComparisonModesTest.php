@@ -20,3 +20,14 @@ it('uses strict and case-sensitive comparison modes by default', function (): vo
         ->and((new StringEqualsFilter('HELLO'))->accept('hello'))->toBeFalse()
         ->and((new StringEqualsFilter('HELLO', caseSensitive: false))->accept('hello'))->toBeTrue();
 });
+
+it('preserves strict membership for mixed values and object identities', function (): void {
+    $object = new stdClass();
+    $filter = new InArrayFilter(['1', 0.0, false, NAN, $object]);
+
+    expect($filter->accept(1))->toBeFalse()
+        ->and($filter->accept(-0.0))->toBeTrue()
+        ->and($filter->accept(NAN))->toBeFalse()
+        ->and($filter->accept($object))->toBeTrue()
+        ->and($filter->accept(clone $object))->toBeFalse();
+});

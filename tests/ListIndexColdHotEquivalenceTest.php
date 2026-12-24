@@ -41,3 +41,19 @@ it('preserves extension matching across repeated calls and configuration changes
         ->and($filter->withAllowedExtensions(['php'])->accept('x.txt'))->toBeFalse()
         ->and($filter->accept('x.txt'))->toBeTrue();
 });
+
+it('keeps the original and the reconfigured copy independent across repeated iterations', function (): void {
+    $strings = new StringEqualsAnyFilter(['Php'], iterable: ['PHP', 'Php', 'php']);
+    $files = new FileExtensionFilter(['Php'], iterable: ['x.PHP', 'x.Php', 'x.php']);
+
+    expect($strings->toArray())->toBe(['Php'])
+        ->and($files->toArray())->toBe(['x.PHP', 'x.Php', 'x.php']);
+
+    $folded = $strings->withCaseSensitive(false);
+    $exact = $files->withCaseSensitive(true);
+
+    expect($folded->toArray())->toBe(['PHP', 'Php', 'php'])
+        ->and($exact->toArray())->toBe(['x.Php'])
+        ->and($strings->toArray())->toBe(['Php'])
+        ->and($files->toArray())->toBe(['x.PHP', 'x.Php', 'x.php']);
+});

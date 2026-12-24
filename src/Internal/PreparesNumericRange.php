@@ -6,6 +6,7 @@ namespace Componenta\Filter\Internal;
 
 use Componenta\Number\Exception\InvalidNumberException;
 use Componenta\Number\NumericComparator;
+use Componenta\Number\NumericEncoding;
 use Componenta\Number\NumericRange;
 use InvalidArgumentException;
 
@@ -13,8 +14,6 @@ use InvalidArgumentException;
 trait PreparesNumericRange
 {
     private readonly ?NumericRange $range;
-    private ?float $restoredMinComparison = null;
-    private ?float $restoredMaxComparison = null;
 
     private static function prepareRange(
         int|float|string $min,
@@ -33,25 +32,13 @@ trait PreparesNumericRange
         }
     }
 
+    /** @return array{min: int|string|array{float: string}, max: int|string|array{float: string}, iterable: iterable<mixed, mixed>} */
     private function serializeRange(): array
     {
         return [
-            'min' => NumericFilterState::encodeBound($this->min, $this->restoredMinComparison),
-            'max' => NumericFilterState::encodeBound($this->max, $this->restoredMaxComparison),
+            'min' => NumericEncoding::encode($this->min),
+            'max' => NumericEncoding::encode($this->max),
             'iterable' => $this->iterable,
         ];
-    }
-
-    private function restoreRange(array $state, bool $inclusive = true): void
-    {
-        $iterable = NumericFilterState::readIterable($state);
-        [$this->min, $this->restoredMinComparison] = NumericFilterState::readBound($state, self::class, 'min');
-        [$this->max, $this->restoredMaxComparison] = NumericFilterState::readBound($state, self::class, 'max');
-        $this->range = self::prepareRange(
-            $this->restoredMinComparison ?? $this->min,
-            $this->restoredMaxComparison ?? $this->max,
-            $inclusive,
-        );
-        parent::__construct($iterable);
     }
 }

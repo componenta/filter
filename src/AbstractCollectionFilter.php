@@ -9,11 +9,13 @@ namespace Componenta\Filter;
  */
 abstract class AbstractCollectionFilter implements CollectionFilterInterface
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         protected iterable $iterable = []
     ) {
     }
 
+    /** @param iterable<mixed, mixed> $iterable */
     public function withIterable(iterable $iterable): static
     {
         $copy = clone $this;

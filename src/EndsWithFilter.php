@@ -9,6 +9,7 @@ namespace Componenta\Filter;
  */
 final class EndsWithFilter extends AbstractFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly string $suffix,
         private readonly bool $caseSensitive = true,

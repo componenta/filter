@@ -10,7 +10,7 @@ trait Filterable
     protected array $filters = [];
 
     /**
-     * @param iterable<PredicateInterface>|PredicateInterface $filters
+     * @param iterable<mixed, mixed>|PredicateInterface $filters
      */
     protected function initFilters(iterable|PredicateInterface $filters): void
     {

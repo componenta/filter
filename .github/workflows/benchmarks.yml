@@ -6,14 +6,10 @@ on:
       - '.github/workflows/benchmarks.yml'
       - 'benchmarks/**'
       - 'phpbench.json.dist'
-      - 'src/FilterVarFilter.php'
-      - 'src/PercentageFilter.php'
-      - 'src/FloatDecimalString.php'
-      - 'src/DateRangeFilter.php'
-      - 'src/FileExtensionFilter.php'
-      - 'src/MergingFilter.php'
-      - 'src/ReplayableSource.php'
+      - 'src/**'
+      - '.github/scripts/use-number-candidate.sh'
       - 'composer.json'
+      - 'composer.lock'
   workflow_dispatch:
     inputs:
       baseline:
@@ -38,7 +34,16 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
           tools: composer:v2
+      - name: Select pinned Number candidate on unification branches
+        id: number
+        if: >-
+          github.ref == 'refs/heads/dev'
+        run: bash .github/scripts/use-number-candidate.sh
+
       - run: composer install --no-interaction --prefer-dist
+      - name: Verify installed Number candidate
+        if: steps.number.outcome == 'success'
+        run: bash .github/scripts/use-number-candidate.sh --verify-installed
       - name: Prepare comparison baseline
         env:
           BASE_REF: ${{ inputs.baseline || github.event.repository.default_branch }}
@@ -57,6 +62,9 @@ jobs:
           (
             cd "$baseline_dir"
             composer install --no-interaction --prefer-dist
+            if [[ "${{ steps.number.outcome }}" == 'success' ]]; then
+              bash "$GITHUB_WORKSPACE/.github/scripts/use-number-candidate.sh" --verify-installed
+            fi
           )
       - name: Run baseline PHPBench
         shell: bash

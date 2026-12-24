@@ -31,5 +31,6 @@ it('rejects unavailable stream wrappers without leaking warnings or replacing th
             ->and($callerWarnings[0][1])->toBe('caller handler restored');
     } finally {
         restore_error_handler();
+        error_clear_last();
     }
 });

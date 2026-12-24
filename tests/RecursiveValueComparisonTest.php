@@ -46,7 +46,9 @@ it('handles recursive arrays safely in membership filters', function (): void {
     expect((new EqualsAnyFilter([$left]))->accept($right))->toBeFalse()
         ->and((new NotEqualsAnyFilter([$left]))->accept($right))->toBeTrue()
         ->and((new InArrayFilter([$left]))->accept($right))->toBeFalse()
-        ->and((new ExcludeFilter([$left]))->accept($right))->toBeTrue();
+        ->and((new ExcludeFilter([$left]))->accept($right))->toBeTrue()
+        ->and((new InArrayFilter([$left, $right]))->accept($right))->toBeTrue()
+        ->and((new ExcludeFilter([$left, $right]))->accept($right))->toBeFalse();
 });
 
 it('keeps distinct recursive arrays unique without throwing', function (): void {

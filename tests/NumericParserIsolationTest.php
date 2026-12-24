@@ -45,5 +45,8 @@ it('accepts the PHP decimal string grammar without interpreting overflowing expo
     '', '+', '-', '.', '+.', '-.', '0', '00', '1.', '.1', '+.1', '-.1',
     '1e2', '1.e+2', '.1E-2', '+.1e3', '1e', '1e+', '1e-', '1e2.3', '1e2e3',
     '1.2.3', '1 2', '1e 2', '0x10', '0b10', '1_000', 'NAN', 'INF',
-    "\t42\f", "\x0042", "42\x00", '1e' . str_repeat('9', 100),
+    'tab and form feed' => "\t42\f",
+    'leading null byte' => "\x0042",
+    'trailing null byte' => "42\x00",
+    'overflowing exponent' => '1e' . str_repeat('9', 100),
 ]);

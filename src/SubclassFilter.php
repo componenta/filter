@@ -9,6 +9,7 @@ namespace Componenta\Filter;
  */
 final class SubclassFilter extends AbstractFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly string $parentClass,
         iterable $iterable = []
@@ -28,6 +29,6 @@ final class SubclassFilter extends AbstractFilter
 
     public function accept(mixed $value, string|int|null $key = null): bool
     {
-        return is_subclass_of($value, $this->parentClass);
+        return (is_object($value) || is_string($value)) && is_subclass_of($value, $this->parentClass);
     }
 }

@@ -6,15 +6,16 @@ namespace Componenta\Filter;
 
 /**
  * Applies multiple predicates with OR semantics.
+ *
+ * @phpstan-consistent-constructor
  */
 class OneOfFilter extends AbstractFilter implements FilterableInterface
 {
-    use Filterable {
-        accept as private traitAccept;
-    }
+    use Filterable;
 
     /**
      * @param PredicateInterface|iterable<PredicateInterface> $filters
+     * @param iterable<mixed, mixed> $iterable
      */
     public function __construct(
         PredicateInterface|iterable $filters = [],
@@ -29,6 +30,7 @@ class OneOfFilter extends AbstractFilter implements FilterableInterface
         return new static($filters);
     }
 
+    /** @param iterable<mixed, mixed> $iterable */
     public static function from(iterable $iterable, PredicateInterface ...$filters): static
     {
         return new static($filters, $iterable);

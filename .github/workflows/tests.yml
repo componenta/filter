@@ -33,8 +33,20 @@ jobs:
       - name: Lint PHP sources and tests
         run: find src tests benchmarks -name '*.php' -print0 | xargs -0 -n1 php -l
 
+      - name: Select pinned Number candidate on unification branches
+        id: number
+        if: >-
+          github.ref == 'refs/heads/dev' ||
+          github.head_ref == 'dev' ||
+          github.base_ref == 'dev'
+        run: bash .github/scripts/use-number-candidate.sh
+
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
+
+      - name: Verify installed Number candidate
+        if: steps.number.outcome == 'success'
+        run: bash .github/scripts/use-number-candidate.sh --verify-installed
 
       - name: Run Pest
         run: composer test

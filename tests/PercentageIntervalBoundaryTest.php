@@ -27,9 +27,10 @@ it('uses the exact decimal floor for high precision percentages away from and ne
         $filter = new PercentageFilter($percentage, $values);
         $generator = static fn(): Generator => yield from $values;
 
-        expect(count($filter->toArray()))->toBe($expected)
-            ->and(count($filter->toArray()))->toBe($expected)
-            ->and(count($filter->withIterable($generator())->toArray()))->toBe($expected);
+        $prefix = array_slice($values, 0, $expected);
+        expect($filter->toArray())->toBe($prefix)
+            ->and($filter->toArray())->toBe($prefix)
+            ->and($filter->withIterable($generator())->toArray())->toBe($prefix);
     }
 });
 
@@ -42,7 +43,14 @@ it('retains exact floors for large advertised counts when the output is small', 
 
         public function getIterator(): Traversable
         {
-            yield from range(1, 100);
+            // The fixture models the full declared count, failing explicitly
+            // if the consumer requests more than the largest expected prefix.
+            for ($value = 1; ; ++$value) {
+                if ($value > 92) {
+                    throw new LogicException('Filter consumed more than the largest requested prefix');
+                }
+                yield $value;
+            }
         }
     };
 
@@ -56,6 +64,6 @@ it('retains exact floors for large advertised counts when the output is small', 
         [1.2345678901234568e-16, 11],
         [1e-15, 92],
     ] as [$percentage, $expected]) {
-        expect(count((new PercentageFilter($percentage, $source))->toArray()))->toBe($expected);
+        expect((new PercentageFilter($percentage, $source))->toArray())->toBe($expected === 0 ? [] : range(1, $expected));
     }
 })->skip(PHP_INT_SIZE !== 8, 'Requires 64-bit integer count');

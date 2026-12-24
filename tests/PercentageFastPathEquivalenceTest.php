@@ -20,7 +20,8 @@ it('uses the shortest decimal semantics for common percentages and rejects adjac
         [0.01, 1],
     ] as [$percentage, $expected]) {
         $filter = new PercentageFilter($percentage, $values);
-        expect(count($filter->toArray()))->toBe($expected)
-            ->and(count($filter->toArray()))->toBe($expected);
+        $prefix = array_slice($values, 0, $expected);
+        expect($filter->toArray())->toBe($prefix)
+            ->and($filter->toArray())->toBe($prefix);
     }
 });

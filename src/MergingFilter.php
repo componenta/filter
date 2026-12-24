@@ -55,6 +55,7 @@ class MergingFilter implements CollectionFilterInterface
         }
     }
 
+    /** @param iterable<mixed, mixed> $iterable */
     public function withIterable(iterable $iterable): static
     {
         $source = is_array($iterable)

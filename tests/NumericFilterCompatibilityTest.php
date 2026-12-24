@@ -7,6 +7,7 @@ use Componenta\Filter\GreaterThanEqualsFilter;
 use Componenta\Filter\GreaterThanFilter;
 use Componenta\Filter\LessThanEqualsFilter;
 use Componenta\Filter\LessThanFilter;
+use Componenta\Filter\MultipleOfFilter;
 use Componenta\Filter\RangeFilter;
 
 it('accepts equal open endpoints as an empty filter and can make it inclusive', function (): void {
@@ -18,25 +19,28 @@ it('accepts equal open endpoints as an empty filter and can make it inclusive', 
         ->and($filter->toArray(true))->toBe([]);
 });
 
-it('restores numeric filters serialized by Filter 3.0.0', function (
+it('rejects records with obsolete property names or a separate comparison value', function (
     string $example,
     string $class,
-    array $expected,
 ): void {
     $fixtures = json_decode(
         file_get_contents(__DIR__ . '/Fixtures/numeric-filter-3.0.0-serialized.json'),
         true,
         flags: JSON_THROW_ON_ERROR,
     );
-    $payload = str_replace('#', "\0", $fixtures[$example]);
-    $filter = unserialize($payload, ['allowed_classes' => [$class]]);
 
-    expect($filter)->toBeInstanceOf($class)
-        ->and($filter->toArray(true))->toBe($expected);
+    $payload = str_replace('#', "\0", $fixtures[$example]);
+
+    expect(fn () => unserialize($payload, ['allowed_classes' => [$class]]))
+        ->toThrow(UnexpectedValueException::class);
 })->with([
-    'one threshold' => ['threshold', GreaterThanFilter::class, ['hi' => '9.5001']],
-    'closed range' => ['range', RangeFilter::class, ['lo' => '9.4', 'eq' => '9.5']],
-    'empty open range' => ['open', BetweenFilter::class, []],
+    'one threshold' => ['threshold', GreaterThanFilter::class],
+    'closed range' => ['range', RangeFilter::class],
+    'empty open range' => ['open', BetweenFilter::class],
+    'rounded threshold' => ['threshold-float', GreaterThanFilter::class],
+    'rounded closed range' => ['range-float', RangeFilter::class],
+    'rounded open range' => ['open-float', BetweenFilter::class],
+    'rounded divisor' => ['multiple-float', MultipleOfFilter::class],
 ]);
 
 it('round trips a filter with a precise float bound and an iterable', function (
@@ -65,27 +69,84 @@ it('round trips a filter with a precise float bound and an iterable', function (
     'between' => [BetweenFilter::class, [1.233, 1.235, false], ['eq']],
 ]);
 
-it('preserves the comparison and public bound of a previous record serialized at low precision', function (
-    string $example,
-    string $class,
-    string $boundGetter,
-    array $expected,
-): void {
-    $fixtures = json_decode(
-        file_get_contents(__DIR__ . '/Fixtures/numeric-filter-3.0.0-serialized.json'),
-        true,
-        flags: JSON_THROW_ON_ERROR,
-    );
-    $allowed = ['allowed_classes' => [$class]];
-    $legacy = unserialize(str_replace('#', "\0", $fixtures[$example]), $allowed);
-    $reserialized = unserialize(serialize($legacy), $allowed);
+it('round trips a multiple-of filter with a precise float divisor and iterable', function (): void {
+    $filter = new MultipleOfFilter(1.234, ['exact' => '2.468', 'fraction' => '2.46', 'zero' => '0']);
+    $previous = ini_set('serialize_precision', '3');
 
-    expect($legacy->$boundGetter())->toBe(1.23)
-        ->and($legacy->toArray(true))->toBe($expected)
-        ->and($reserialized->$boundGetter())->toBe(1.23)
-        ->and($reserialized->toArray(true))->toBe($expected);
+    try {
+        $restored = unserialize(serialize($filter), ['allowed_classes' => [MultipleOfFilter::class]]);
+
+        expect($restored->getDivisor())->toBe(1.234)
+            ->and($restored->toArray(true))->toBe(['exact' => '2.468', 'zero' => '0']);
+    } finally {
+        if ($previous !== false) {
+            ini_set('serialize_precision', $previous);
+        }
+    }
+});
+
+it('rejects malformed serialized multiple-of configuration through the PHP restoration path', function (
+    array $state,
+    string $exception,
+): void {
+    // Let PHP encode state entries, and let PHP invoke the actual restoration
+    // hook. No reflection or manually initialized object is involved.
+    $class = MultipleOfFilter::class;
+    $serialized = serialize($state);
+    $entries = substr($serialized, strpos($serialized, '{') + 1, -1);
+    $payload = sprintf('O:%d:"%s":%d:{%s}', strlen($class), $class, count($state), $entries);
+
+    expect(fn () => unserialize($payload, ['allowed_classes' => [$class]]))->toThrow($exception);
 })->with([
-    'one threshold' => ['threshold-float', GreaterThanFilter::class, 'getThreshold', ['hi' => '1.235', 'end' => '1.236']],
-    'closed range' => ['range-float', RangeFilter::class, 'getMin', ['eq' => '1.234', 'hi' => '1.235']],
-    'open range' => ['open-float', BetweenFilter::class, 'getMin', ['eq' => '1.234', 'hi' => '1.235']],
+    'missing iterable' => [['divisor' => 3], UnexpectedValueException::class],
+    'invalid iterable' => [['iterable' => 1, 'divisor' => 3], UnexpectedValueException::class],
+    'missing divisor' => [['iterable' => []], UnexpectedValueException::class],
+    'invalid divisor type' => [['iterable' => [], 'divisor' => true], UnexpectedValueException::class],
+    'missing float bits' => [['iterable' => [], 'divisor' => []], UnexpectedValueException::class],
+    'non-string float bits' => [['iterable' => [], 'divisor' => ['float' => 1]], UnexpectedValueException::class],
+    'short float bits' => [['iterable' => [], 'divisor' => ['float' => '3ff000000000000']], UnexpectedValueException::class],
+    'long float bits' => [['iterable' => [], 'divisor' => ['float' => '3ff00000000000000']], UnexpectedValueException::class],
+    'invalid hexadecimal bits' => [['iterable' => [], 'divisor' => ['float' => '3ff000000000000z']], UnexpectedValueException::class],
+    'untagged float' => [['iterable' => [], 'divisor' => 1.25], UnexpectedValueException::class],
+    'conflicting divisor' => [['iterable' => [], 'divisor' => [
+        'float' => '0000000000000000', 'comparison' => '3ff0000000000000',
+    ]], UnexpectedValueException::class],
+    'invalid comparison bits' => [['iterable' => [], 'divisor' => ['float' => '3ff0000000000000', 'comparison' => 'bad']], UnexpectedValueException::class],
+    'zero divisor' => [['iterable' => [], 'divisor' => 0], InvalidArgumentException::class],
+    'infinite divisor' => [['iterable' => [], 'divisor' => ['float' => '7ff0000000000000']], InvalidArgumentException::class],
+]);
+
+it('round trips exact native and decimal-string filter configuration without narrowing', function (
+    string $class,
+    array $configuration,
+    array $values,
+    array $expected,
+    array $getters,
+): void {
+    $filter = new $class(...$configuration, iterable: $values);
+    $previous = ini_get('serialize_precision');
+    try {
+        ini_set('serialize_precision', '3');
+        $restored = unserialize(serialize($filter), ['allowed_classes' => [$class]]);
+        expect($restored->toArray(true))->toBe($expected);
+        foreach ($getters as $getter => $value) {
+            expect($restored->$getter())->toBe($value);
+        }
+    } finally {
+        ini_set('serialize_precision', (string) $previous);
+    }
+})->with([
+    'integer threshold' => [GreaterThanFilter::class, [2], ['lo' => 1, 'eq' => 2, 'hi' => 3],
+        ['hi' => 3], ['getThreshold' => 2]],
+    'exact decimal threshold' => [GreaterThanFilter::class, ['1.0000000000000000001'],
+        ['lo' => '1', 'eq' => '1.0000000000000000001', 'hi' => '1.0000000000000000002'],
+        ['hi' => '1.0000000000000000002'], ['getThreshold' => '1.0000000000000000001']],
+    'mixed range' => [RangeFilter::class, [2, '3.0000000000000000001'],
+        ['lo' => 1, 'eq' => 2, 'hi' => '3.0000000000000000001', 'outside' => '3.0000000000000000002'],
+        ['eq' => 2, 'hi' => '3.0000000000000000001'], ['getMin' => 2, 'getMax' => '3.0000000000000000001']],
+    'integer divisor' => [MultipleOfFilter::class, [3], ['multiple' => 6, 'fraction' => 7, 'zero' => 0],
+        ['multiple' => 6, 'zero' => 0], ['getDivisor' => 3]],
+    'exact decimal divisor' => [MultipleOfFilter::class, ['0.0000000000000000003'],
+        ['multiple' => '0.0000000000000000006', 'fraction' => '0.0000000000000000007'],
+        ['multiple' => '0.0000000000000000006'], ['getDivisor' => '0.0000000000000000003']],
 ]);

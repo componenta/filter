@@ -29,7 +29,9 @@ function exactNumericGoldenVectors(): array
 }
 
 it('matches independently generated exact decimal comparison vectors', function (): void {
-    foreach (exactNumericGoldenVectors()['compare'] as [$left, $right, $comparison]) {
+    $rows = exactNumericGoldenVectors()['compare'];
+    expect($rows)->not->toBeEmpty();
+    foreach ($rows as [$left, $right, $comparison]) {
         $context = sprintf('%s <=> %s', $left, $right);
 
         expect((new GreaterThanFilter($right))->accept($left))
@@ -44,14 +46,18 @@ it('matches independently generated exact decimal comparison vectors', function 
 });
 
 it('matches independently generated exact decimal divisibility vectors', function (): void {
-    foreach (exactNumericGoldenVectors()['multiple'] as [$value, $divisor, $expected]) {
+    $rows = exactNumericGoldenVectors()['multiple'];
+    expect($rows)->not->toBeEmpty();
+    foreach ($rows as [$value, $divisor, $expected]) {
         expect((new MultipleOfFilter($divisor))->accept($value))
             ->toBe($expected, sprintf('%s multiple of %s', $value, $divisor));
     }
 });
 
 it('matches independently generated exact integer parity vectors', function (): void {
-    foreach (exactNumericGoldenVectors()['parity'] as [$value, $even, $odd]) {
+    $rows = exactNumericGoldenVectors()['parity'];
+    expect($rows)->not->toBeEmpty();
+    foreach ($rows as [$value, $even, $odd]) {
         expect((new EvenNumberFilter())->accept($value))
             ->toBe($even, sprintf('%s even', $value))
             ->and((new OddNumberFilter())->accept($value))

@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\RegexPattern;
+
 /**
  * Accepts elements whose string value matches the regex pattern.
  */
 final class RegexFilter extends AbstractFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly string $pattern,
         iterable $iterable = []
     ) {
-        if (!self::isValidPattern($pattern)) {
+        if (!RegexPattern::isValid($pattern)) {
             throw new \InvalidArgumentException(sprintf('Invalid regular expression: %s', $pattern));
         }
 
@@ -35,25 +38,5 @@ final class RegexFilter extends AbstractFilter
         $stringValue = StringValue::from($value);
 
         return $stringValue !== null && preg_match($this->pattern, $stringValue) === 1;
-    }
-
-    private static function isValidPattern(string $pattern): bool
-    {
-        $compileWarning = false;
-        set_error_handler(
-            static function () use (&$compileWarning): bool {
-                $compileWarning = true;
-                return true;
-            },
-            E_WARNING,
-        );
-
-        try {
-            preg_match($pattern, '');
-
-            return !$compileWarning;
-        } finally {
-            restore_error_handler();
-        }
     }
 }

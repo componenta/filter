@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace Componenta\Filter;
 
+use Componenta\Filter\Internal\MatchesStringList;
+
 /**
  * Accepts files with allowed extensions.
  */
 final class FileExtensionFilter extends AbstractFilter
 {
-    private readonly array $allowedExtensions;
-    /** @var array<string, true>|null */
-    private ?array $index = null;
-    private bool $compared = false;
+    use MatchesStringList;
 
+    /** @var array<array-key, string> */
+    private readonly array $allowedExtensions;
+
+    /**
+     * @param array<array-key, string> $allowedExtensions
+     * @param iterable<mixed, mixed> $iterable
+     */
     public function __construct(
         array $allowedExtensions,
         private readonly bool $caseSensitive = false,
@@ -23,6 +29,7 @@ final class FileExtensionFilter extends AbstractFilter
         parent::__construct($iterable);
     }
 
+    /** @param array<array-key, string> $allowedExtensions */
     public function withAllowedExtensions(array $allowedExtensions): static
     {
         return new self($allowedExtensions, $this->caseSensitive, $this->iterable);
@@ -33,6 +40,7 @@ final class FileExtensionFilter extends AbstractFilter
         return new self($this->allowedExtensions, $caseSensitive, $this->iterable);
     }
 
+    /** @return array<array-key, string> */
     public function getAllowedExtensions(): array
     {
         return $this->allowedExtensions;
@@ -57,32 +65,10 @@ final class FileExtensionFilter extends AbstractFilter
             return false;
         }
 
-        if ($this->index === null) {
-            if (!$this->compared) {
-                $this->compared = true;
-
-                if ($this->caseSensitive) {
-                    return in_array($extension, $this->allowedExtensions, true);
-                }
-
-                foreach ($this->allowedExtensions as $candidate) {
-                    if (strcasecmp($candidate, $extension) === 0) {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-
-            $index = [];
-
-            foreach ($this->allowedExtensions as $candidate) {
-                $index['s:' . ($this->caseSensitive ? $candidate : strtolower($candidate))] = true;
-            }
-
-            $this->index = $index;
+        if ($this->index !== null) {
+            return isset($this->index['s:' . ($this->caseSensitive ? $extension : strtolower($extension))]);
         }
 
-        return isset($this->index['s:' . ($this->caseSensitive ? $extension : strtolower($extension))]);
+        return $this->matchesUnindexedList($extension, $this->allowedExtensions, $this->caseSensitive);
     }
 }

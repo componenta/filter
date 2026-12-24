@@ -14,6 +14,7 @@ use Componenta\Number\Percentage;
  */
 final class PercentageFilter extends AbstractCollectionFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly float $percentage,
         iterable $iterable = []
@@ -48,13 +49,7 @@ final class PercentageFilter extends AbstractCollectionFilter
         }
 
         if (is_array($this->iterable) || $this->iterable instanceof \Countable) {
-            $count = count($this->iterable);
-
-            if ($count < 0) {
-                throw new \UnexpectedValueException('A countable source cannot have a negative size');
-            }
-
-            $allowedCount = Percentage::floorOf($count, $this->percentage);
+            $allowedCount = $this->allowedCount(count($this->iterable));
 
             if ($allowedCount === 0) {
                 return;
@@ -79,11 +74,20 @@ final class PercentageFilter extends AbstractCollectionFilter
             $items[] = [$key, $value];
         }
 
-        $allowedCount = Percentage::floorOf(count($items), $this->percentage);
+        $allowedCount = $this->allowedCount(count($items));
 
         for ($i = 0; $i < $allowedCount; $i++) {
             [$key, $value] = $items[$i];
             yield $key => $value;
         }
+    }
+
+    private function allowedCount(int $count): int
+    {
+        if ($count < 0) {
+            throw new \UnexpectedValueException('A countable source cannot have a negative size');
+        }
+
+        return Percentage::floorOf($count, $this->percentage);
     }
 }

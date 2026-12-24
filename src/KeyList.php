@@ -11,6 +11,10 @@ final class KeyList
     {
     }
 
+    /**
+     * @param array<array-key, mixed> $values
+     * @return array<array-key, int|string|null>
+     */
     public static function normalize(array $values, string $argument): array
     {
         $normalized = [];
@@ -30,6 +34,7 @@ final class KeyList
 
         return $normalized;
     }
+
     public static function indexKey(string|int|null $key): string
     {
         return match (true) {

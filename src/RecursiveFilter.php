@@ -12,6 +12,7 @@ namespace Componenta\Filter;
  */
 final class RecursiveFilter extends AbstractFilter
 {
+    /** @param iterable<mixed, mixed> $iterable */
     public function __construct(
         private readonly PredicateInterface $filter,
         private readonly bool $yieldNestedAsArray = false,
@@ -72,7 +73,9 @@ final class RecursiveFilter extends AbstractFilter
 
     public function getIterator(): \Generator
     {
-        yield from $this->iterate($this->iterable, 0, new \SplObjectStorage());
+        /** @var \SplObjectStorage<object, null> $active */
+        $active = new \SplObjectStorage();
+        yield from $this->iterate($this->iterable, 0, $active);
     }
 
     public function accept(mixed $value, string|int|null $key = null): bool
@@ -81,6 +84,7 @@ final class RecursiveFilter extends AbstractFilter
     }
 
     /**
+     * @param iterable<mixed, mixed> $iterable
      * @param \SplObjectStorage<object, null> $active
      */
     private function iterate(iterable $iterable, int $depth, \SplObjectStorage $active): \Generator

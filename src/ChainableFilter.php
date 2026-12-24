@@ -6,6 +6,8 @@ namespace Componenta\Filter;
 
 /**
  * Applies multiple predicates with AND semantics.
+ *
+ * @phpstan-consistent-constructor
  */
 class ChainableFilter extends AbstractFilter implements FilterableInterface
 {
@@ -13,6 +15,7 @@ class ChainableFilter extends AbstractFilter implements FilterableInterface
 
     /**
      * @param PredicateInterface|iterable<PredicateInterface> $filters
+     * @param iterable<mixed, mixed> $iterable
      */
     public function __construct(
         PredicateInterface|iterable $filters = [],
@@ -27,6 +30,7 @@ class ChainableFilter extends AbstractFilter implements FilterableInterface
         return new static($filters);
     }
 
+    /** @param iterable<mixed, mixed> $iterable */
     public static function from(iterable $iterable, PredicateInterface ...$filters): static
     {
         return new static($filters, $iterable);
