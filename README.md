@@ -13,7 +13,7 @@ composer require componenta/filter
 - PHP 8.4+
 - PHP extensions `ctype` and `filter`
 - `componenta/arrayable`
-- `componenta/iterator` ^2.0 (reentrant replay and interrupted source-read safety)
+- `componenta/iterator` ^3.0 (reentrant replay and interrupted source-read safety)
 - `componenta/number` ^1.2
 
 ## Contracts
@@ -159,4 +159,4 @@ composer test
 composer benchmark
 ```
 
-CI validates Composer metadata, lints PHP sources, tests and benchmarks, and runs Pest on PHP 8.4 and 8.5 in normal, seeded random and reverse order. PHPBench subjects are smoke-tested on PHP 8.4. The Benchmarks workflow runs full samples on both versions when benchmark definitions, source files, the Number candidate pin, or dependency constraints change, or on manual dispatch. It uses the same benchmark definitions and locked dependencies for the candidate and a configurable baseline (the default branch by default). Compare like-for-like environments, dependency versions, input sizes, warm and cold paths; smoke runs are not performance evidence. The mutation-audit workflow checks test sensitivity and can be run manually; it also runs when its workflow definition, source files, tests, configuration or dependencies (including the Number candidate pin) change. The Iterator Integration workflow runs Pest on both PHP versions against released Iterator 2.x and reruns when the Number candidate pin changes. The alternative ^1.1.3 constraint is not yet verified against a published 1.x release: no matching stable 1.x version is currently available. The dependency constraints remain unchanged.
+CI validates Composer metadata, lints PHP sources, tests and benchmarks, and runs Pest on PHP 8.4 and 8.5 in normal, seeded random and reverse order. PHPBench subjects are smoke-tested on PHP 8.4. The Benchmarks workflow runs full samples on both versions when benchmark definitions, source files, the Number candidate pin, or dependency constraints change, or on manual dispatch. It uses the same benchmark definitions and locked dependencies for the candidate and a configurable baseline (the default branch by default). Compare like-for-like environments, dependency versions, input sizes, warm and cold paths; smoke runs are not performance evidence. The mutation-audit workflow checks test sensitivity and can be run manually; it also runs when its workflow definition, source files, tests, configuration or dependencies (including the Number candidate pin) change. The Iterator Integration workflow runs Pest on both PHP versions against published Iterator `^3.0` and reruns when the Number candidate pin changes.

@@ -1,5 +1,9 @@
 # Changelog
 
+## [3.0.3] - 2026-12-26
+
+- Document the current Iterator dependency and name the CI check after its published dependency range.
+
 ## [3.0.2] - 2026-12-24
 
 ### Changed
